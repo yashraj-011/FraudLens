@@ -1,0 +1,60 @@
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import morgan from 'morgan';
+import { config } from './config/env.js';
+import { isLiveSupabase } from './config/supabase.js';
+import { apiLimiter } from './middleware/rateLimiter.js';
+import { errorHandler } from './middleware/errorHandler.js';
+import incidentRoutes from './routes/incidentRoutes.js';
+import statsRoutes from './routes/statsRoutes.js';
+import knowledgeRoutes from './routes/knowledgeRoutes.js';
+
+const app = express();
+
+// Security middleware
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+}));
+
+// CORS configuration
+app.use(cors({
+  origin: '*',
+  methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-session-token'],
+}));
+
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+
+if (process.env.NODE_ENV !== 'test') {
+  app.use(morgan('dev'));
+}
+
+// Global rate limiting
+app.use('/api/', apiLimiter);
+
+// Health check endpoint
+app.get('/api/health', (req, res) => {
+  res.json({
+    status: 'ok',
+    service: 'FraudLens REST API',
+    timestamp: new Date().toISOString(),
+    database: isLiveSupabase ? 'supabase_connected' : 'hybrid_storage_active',
+  });
+});
+
+// Primary API routes
+app.use('/api/incidents', incidentRoutes);
+app.use('/api/stats', statsRoutes);
+app.use('/api/knowledge-base', knowledgeRoutes);
+
+// Catch 404
+app.use('/api/*', (req, res) => {
+  res.status(404).json({ success: false, error: 'Endpoint not found' });
+});
+
+// Centralized error handler
+app.use(errorHandler);
+
+export default app;

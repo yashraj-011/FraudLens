@@ -1,0 +1,10 @@
+{
+  "description": "Report online financial fraud, discover similar incidents, and analyze patterns to enhance safety and awareness against various scams.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

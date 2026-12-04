@@ -1,0 +1,608 @@
+import React, { useEffect, useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import PageHeader from '../components/common/PageHeader';
+import Button from '../components/common/Button';
+import Icon from '../components/common/Icon';
+import { useAuth } from '../context/AuthContext';
+import { incidentApi } from '../services/api';
+
+// ─── Toast helper ────────────────────────────────────────────────
+function useToast() {
+  const [toasts, setToasts] = useState([]);
+  const show = useCallback((msg, type = 'success') => {
+    const id = Date.now();
+    setToasts((p) => [...p, { id, msg, type }]);
+    setTimeout(() => setToasts((p) => p.filter((t) => t.id !== id)), 3500);
+  }, []);
+  return { toasts, show };
+}
+
+// ─── Severity badge ───────────────────────────────────────────────
+function SeverityBadge({ level }) {
+  const map = { high: 'danger', medium: 'warn', low: 'ready' };
+  return <span className={`flag ${map[level] || 'flag'}`}>{level || 'high'}</span>;
+}
+
+// ─── Inspect / Redact modal ───────────────────────────────────────
+function InspectModal({ item, onClose, onSave, onDelete, onHide }) {
+  const [text, setText] = useState(item?.sanitized_description || item?.description || '');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  if (!item) return null;
+
+  const handleSave = async (pubStatus, verStatus) => {
+    setSaving(true);
+    await onSave(item.id, { publication_status: pubStatus, verification_status: verStatus, sanitized_description: text });
+    setSaving(false);
+    onClose();
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-sheet admin-inspect-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <div>
+            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Inspect & Redact — {item.id}</h2>
+            <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--muted)' }}>
+              {item.category} · {item.platform || '—'} · {item.incident_date || '—'}
+            </p>
+          </div>
+          <button className="modal-close" onClick={onClose} aria-label="Close">×</button>
+        </div>
+
+        <div className="dossier-modal-body" style={{ padding: '16px 20px', overflowY: 'auto', maxHeight: '55vh' }}>
+          <div className="admin-inspect-meta">
+            <span><b>Loss range:</b> {item.loss_range || '—'}</span>
+            <span><b>Status:</b> {item.publicationStatus}</span>
+            <span><b>Redaction:</b> {item.redactionStatus}</span>
+            <span className={item.isDanger ? 'flag danger' : 'flag'}>{item.flags}</span>
+          </div>
+
+          <label style={{ display: 'block', marginTop: 14, fontSize: 13, fontWeight: 600, color: 'var(--ink)' }}>
+            Sanitized description (edit to redact PII)
+          </label>
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            rows={7}
+            style={{
+              width: '100%', marginTop: 6, padding: '10px 12px', border: '1px solid var(--border)',
+              borderRadius: 8, fontSize: 13, lineHeight: 1.6, resize: 'vertical',
+              fontFamily: 'inherit', color: 'var(--ink)', background: '#fafafa',
+              boxSizing: 'border-box',
+            }}
+            placeholder="Sanitized description shown publicly…"
+          />
+          <p style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
+            Edited text is passed through the automatic PII filter before saving.
+          </p>
+        </div>
+
+        <div className="modal-footer" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Button
+            variant="primary"
+            disabled={saving}
+            onClick={() => handleSave('published', 'screened')}
+          >
+            {saving ? 'Saving…' : '✓ Save & Publish'}
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={saving}
+            onClick={() => handleSave('rejected', 'review_needed')}
+          >
+            Reject & Hide
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={saving}
+            onClick={() => { onHide(item.id); onClose(); }}
+          >
+            Hide (keep pending)
+          </Button>
+          <Button
+            variant="secondary"
+            style={{ marginLeft: 'auto', color: 'var(--danger, #c0392b)' }}
+            disabled={saving}
+            onClick={() => { if (window.confirm(`Delete incident ${item.id}? This cannot be undone.`)) { onDelete(item.id); onClose(); } }}
+          >
+            🗑 Delete
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Main AdminPage ───────────────────────────────────────────────
+const TABS = ['Moderation Queue', 'Surge Alerts', 'Audit Log'];
+const STATUS_OPTS = ['All', 'Pending', 'Review needed', 'Public', 'Hidden', 'Rejected'];
+const CATEGORY_OPTS = ['All categories', 'Investment Scam', 'Online Shopping Fraud', 'Phishing', 'Identity Theft', 'Online Blackmail', 'Job Fraud', 'Loan Scam', 'Romance Scam'];
+const SEVERITY_OPTS = ['high', 'medium', 'low'];
+
+export default function AdminPage() {
+  const navigate = useNavigate();
+  const { isAdmin, loading: authLoading, profileName } = useAuth();
+
+  // ── Tab state
+  const [activeTab, setActiveTab] = useState(0);
+
+  // ── Load state
+  const [pageLoading, setPageLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  // ── Queue state
+  const [queue, setQueue] = useState([]);
+  const [savingId, setSavingId] = useState(null);
+  const [inspectItem, setInspectItem] = useState(null);
+  const [searchQ, setSearchQ] = useState('');
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [catFilter, setCatFilter] = useState('All categories');
+
+  // ── Alerts state
+  const [alerts, setAlerts] = useState([]);
+  const [alertForm, setAlertForm] = useState({ title: '', category: 'Investment Scam', severity: 'high', region: 'Pan-India', message: '' });
+  const [alertSaving, setAlertSaving] = useState(false);
+
+  // ── Audit log state
+  const [auditLog, setAuditLog] = useState([]);
+
+  // ── Toast
+  const { toasts, show: showToast } = useToast();
+
+  // ── Load all admin data
+  useEffect(() => {
+    if (authLoading) return;
+    if (!isAdmin) { setPageLoading(false); return; }
+
+    setPageLoading(true);
+    Promise.allSettled([
+      incidentApi.getAdminQueue(),
+      incidentApi.getAuditLog(),
+      incidentApi.getAlerts(),
+    ]).then(([qRes, aRes, alRes]) => {
+      if (qRes.status === 'fulfilled' && qRes.value?.data?.success) {
+        setQueue(qRes.value.data.data || []);
+      }
+      if (aRes.status === 'fulfilled' && aRes.value?.data?.success) {
+        setAuditLog(aRes.value.data.data || []);
+      }
+      if (alRes.status === 'fulfilled' && alRes.value?.data?.success) {
+        setAlerts(alRes.value.data.data || []);
+      }
+      setPageLoading(false);
+    }).catch(() => {
+      setErrorMsg('Failed to load admin data. Check your session and try again.');
+      setPageLoading(false);
+    });
+  }, [isAdmin, authLoading]);
+
+  // ── Queue helpers
+  const handleSaveModeration = useCallback(async (id, updates) => {
+    setSavingId(id);
+    try {
+      const res = await incidentApi.updateModeration(id, updates);
+      if (res.data?.success) {
+        setQueue((prev) => prev.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                redactionStatus: updates.verification_status === 'screened' ? 'Screened' : 'Review needed',
+                publicationStatus:
+                  updates.publication_status === 'published' ? 'Public'
+                  : updates.publication_status === 'rejected' ? 'Rejected'
+                  : 'Hidden',
+                flags: updates.publication_status === 'published' ? 'Approved by moderator' : item.flags,
+                isDanger: false,
+              }
+            : item
+        ));
+        setAuditLog((prev) => [{ id: `aud-${Date.now()}`, actor: profileName, action: 'UPDATE_MODERATION', targetRef: id, details: Object.keys(updates).join(', '), timestamp: new Date().toISOString() }, ...prev]);
+        showToast(`${id} updated successfully`);
+      }
+    } catch (err) {
+      showToast(`Failed to update ${id}: ${err.response?.data?.error || err.message}`, 'error');
+    } finally {
+      setSavingId(null);
+    }
+  }, [profileName, showToast]);
+
+  const handleQuickApprove = useCallback((id) => {
+    handleSaveModeration(id, { publication_status: 'published', verification_status: 'screened' });
+  }, [handleSaveModeration]);
+
+  const handleQuickHide = useCallback((id) => {
+    handleSaveModeration(id, { publication_status: 'private', verification_status: 'screened' });
+  }, [handleSaveModeration]);
+
+  const handleDelete = useCallback(async (id) => {
+    setSavingId(id);
+    try {
+      await incidentApi.deleteIncident(id);
+      setQueue((prev) => prev.filter((item) => item.id !== id));
+      setAuditLog((prev) => [{ id: `aud-${Date.now()}`, actor: profileName, action: 'DELETE_INCIDENT', targetRef: id, details: 'Deleted by moderator', timestamp: new Date().toISOString() }, ...prev]);
+      showToast(`${id} deleted`);
+    } catch (err) {
+      showToast(`Delete failed: ${err.response?.data?.error || err.message}`, 'error');
+    } finally {
+      setSavingId(null);
+    }
+  }, [profileName, showToast]);
+
+  // ── Queue filtered
+  const filteredQueue = queue.filter((r) => {
+    if (statusFilter !== 'All' && !r.publicationStatus?.toLowerCase().includes(statusFilter.toLowerCase()) && !r.redactionStatus?.toLowerCase().includes(statusFilter.toLowerCase())) return false;
+    if (catFilter !== 'All categories' && r.category !== catFilter) return false;
+    if (searchQ) {
+      const q = searchQ.toLowerCase();
+      if (!r.id?.toLowerCase().includes(q) && !r.category?.toLowerCase().includes(q) && !r.flags?.toLowerCase().includes(q)) return false;
+    }
+    return true;
+  });
+
+  // ── Surge alert helpers
+  const handleCreateAlert = async () => {
+    if (!alertForm.title.trim() || !alertForm.message.trim()) {
+      showToast('Title and message are required', 'error');
+      return;
+    }
+    setAlertSaving(true);
+    try {
+      const res = await incidentApi.createAlert(alertForm);
+      if (res.data?.success) {
+        setAlerts((prev) => [res.data.data, ...prev]);
+        setAlertForm({ title: '', category: 'Investment Scam', severity: 'high', region: 'Pan-India', message: '' });
+        showToast('Alert published');
+      }
+    } catch (err) {
+      showToast(`Failed to publish alert: ${err.response?.data?.error || err.message}`, 'error');
+    } finally {
+      setAlertSaving(false);
+    }
+  };
+
+  const handleRemoveAlert = async (id) => {
+    try {
+      await incidentApi.deleteAlert(id);
+      setAlerts((prev) => prev.filter((a) => a.id !== id));
+      showToast('Alert removed');
+    } catch (err) {
+      showToast(`Failed: ${err.response?.data?.error || err.message}`, 'error');
+    }
+  };
+
+  // ── Export
+  const handleExport = async (format) => {
+    try {
+      const res = await incidentApi.exportIncidents(format);
+      if (format === 'csv') {
+        const blob = new Blob([res.data], { type: 'text/csv' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = 'fraudlens_export.csv'; a.click();
+        URL.revokeObjectURL(url);
+      } else {
+        const blob = new Blob([JSON.stringify(res.data?.data || res.data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = 'fraudlens_export.json'; a.click();
+        URL.revokeObjectURL(url);
+      }
+      showToast(`${format.toUpperCase()} export downloaded`);
+    } catch (err) {
+      showToast(`Export failed: ${err.message}`, 'error');
+    }
+  };
+
+  // ── Summary counts
+  const awaitingCount = queue.filter((q) => q.publicationStatus !== 'Public').length;
+  const reviewNeeded = queue.filter((q) => q.redactionStatus?.includes('needed')).length;
+  const clearedCount = queue.filter((q) => q.publicationStatus === 'Public').length;
+  const duplicateCount = queue.filter((q) => q.flags?.toLowerCase().includes('duplicate')).length;
+
+  // ── RBAC guard
+  if (!authLoading && !isAdmin) {
+    return (
+      <div style={{ padding: '64px 24px', textAlign: 'center' }}>
+        <div style={{ fontSize: 48, marginBottom: 16 }}>🛡️</div>
+        <h2 style={{ margin: '0 0 8px', color: 'var(--ink)' }}>Access restricted</h2>
+        <p style={{ color: 'var(--muted)', maxWidth: 400, margin: '0 auto 24px' }}>
+          You don't have admin privileges. If you should have access, contact the platform administrator
+          or sign in with your admin account.
+        </p>
+        <Button variant="primary" onClick={() => navigate('/overview')}>Back to overview</Button>
+      </div>
+    );
+  }
+
+  if (authLoading || pageLoading) {
+    return (
+      <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>
+        <span style={{ fontSize: 13 }}>Loading admin console…</span>
+      </div>
+    );
+  }
+
+  if (errorMsg) {
+    return (
+      <div style={{ padding: 40, textAlign: 'center' }}>
+        <p style={{ color: 'var(--warning)', marginBottom: 16 }}>{errorMsg}</p>
+        <Button variant="secondary" onClick={() => window.location.reload()}>Retry</Button>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      {/* Toast notifications */}
+      <div className="admin-toasts">
+        {toasts.map((t) => (
+          <div key={t.id} className={`admin-toast ${t.type === 'error' ? 'admin-toast--error' : ''}`}>
+            {t.msg}
+          </div>
+        ))}
+      </div>
+
+      <PageHeader
+        eyebrow="Moderation workspace"
+        title="Admin Console"
+        description="Moderate reports, publish surge alerts, and review audit history."
+        actions={
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span className="admin-badge"><Icon name="shield" /> Moderator view</span>
+            <Button variant="secondary" onClick={() => handleExport('csv')}>↓ CSV</Button>
+            <Button variant="secondary" onClick={() => handleExport('json')}>↓ JSON</Button>
+          </div>
+        }
+      />
+
+      {/* Stats */}
+      <div className="admin-stats">
+        {[
+          ['Awaiting review', awaitingCount],
+          ['PII redaction needed', reviewNeeded],
+          ['Possible duplicates', duplicateCount],
+          ['Cleared for samples', clearedCount],
+        ].map(([label, val]) => (
+          <div key={label}>
+            <span>{label}</span>
+            <strong>{val}</strong>
+          </div>
+        ))}
+      </div>
+
+      {/* Tabs */}
+      <div className="admin-tabs">
+        {TABS.map((tab, i) => (
+          <button
+            key={tab}
+            className={`admin-tab-btn${activeTab === i ? ' active' : ''}`}
+            onClick={() => setActiveTab(i)}
+          >
+            {tab}
+            {i === 0 && awaitingCount > 0 && <span className="admin-tab-badge">{awaitingCount}</span>}
+            {i === 2 && auditLog.length > 0 && <span className="admin-tab-badge admin-tab-badge--neutral">{auditLog.length}</span>}
+          </button>
+        ))}
+      </div>
+
+      {/* ── Tab 0: Moderation Queue */}
+      {activeTab === 0 && (
+        <section className="panel reports-table admin-table">
+          {/* Filters */}
+          <div className="admin-filters">
+            <input
+              className="search-input"
+              placeholder="Search by ID, category, flag…"
+              value={searchQ}
+              onChange={(e) => setSearchQ(e.target.value)}
+              style={{ flex: 1, minWidth: 180 }}
+            />
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="admin-select">
+              {STATUS_OPTS.map((s) => <option key={s}>{s}</option>)}
+            </select>
+            <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="admin-select">
+              {CATEGORY_OPTS.map((c) => <option key={c}>{c}</option>)}
+            </select>
+          </div>
+
+          {/* Head */}
+          <div className="table-head admin-queue-head">
+            <span>Report</span>
+            <span>Flags / Indicators</span>
+            <span>Redaction</span>
+            <span>Visibility</span>
+            <span>Actions</span>
+          </div>
+
+          {filteredQueue.length === 0 && (
+            <div style={{ padding: '32px 20px', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
+              No reports match your filters.
+            </div>
+          )}
+
+          {filteredQueue.map((r) => (
+            <div className="table-row admin-queue-row" key={r.id}>
+              <span>
+                <b style={{ fontSize: 13 }}>{r.id}</b>
+                <small style={{ display: 'block', color: 'var(--muted)' }}>{r.category}</small>
+                <small style={{ display: 'block', color: 'var(--muted)' }}>{r.platform} · {r.incident_date}</small>
+              </span>
+              <span>
+                <span className={r.isDanger ? 'flag danger' : 'flag'}>{r.flags}</span>
+              </span>
+              <span>
+                <i className={r.redactionStatus?.includes('needed') ? 'warn' : 'ready'} />
+                {r.redactionStatus}
+              </span>
+              <span style={{ fontWeight: r.publicationStatus === 'Public' ? 600 : 400, color: r.publicationStatus === 'Public' ? 'var(--green, #1a7f4b)' : r.publicationStatus === 'Rejected' ? 'var(--danger, #c0392b)' : 'var(--ink)' }}>
+                {r.publicationStatus}
+              </span>
+              <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <Button
+                  variant="secondary"
+                  disabled={savingId === r.id}
+                  onClick={() => setInspectItem(r)}
+                >
+                  Inspect
+                </Button>
+                <Button
+                  variant={r.publicationStatus === 'Public' ? 'primary' : 'secondary'}
+                  disabled={savingId === r.id || r.publicationStatus === 'Public'}
+                  onClick={() => handleQuickApprove(r.id)}
+                >
+                  {savingId === r.id ? '…' : r.publicationStatus === 'Public' ? '✓ Live' : 'Approve'}
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={savingId === r.id}
+                  onClick={() => handleQuickHide(r.id)}
+                  style={{ color: '#7f6b48' }}
+                >
+                  Hide
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={savingId === r.id}
+                  onClick={() => { if (window.confirm(`Delete ${r.id}?`)) handleDelete(r.id); }}
+                  style={{ color: 'var(--danger, #c0392b)' }}
+                >
+                  Del
+                </Button>
+              </span>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {/* ── Tab 1: Surge Alerts */}
+      {activeTab === 1 && (
+        <section className="panel" style={{ padding: '20px 24px' }}>
+          <h3 style={{ margin: '0 0 16px', fontSize: 15, fontWeight: 700 }}>Publish a new surge alert</h3>
+          <div className="admin-alert-form">
+            <input
+              className="search-input"
+              placeholder="Alert title (e.g. Fake TRAI Digital Arrest Surge)"
+              value={alertForm.title}
+              onChange={(e) => setAlertForm((f) => ({ ...f, title: e.target.value }))}
+            />
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <select className="admin-select" value={alertForm.category} onChange={(e) => setAlertForm((f) => ({ ...f, category: e.target.value }))}>
+                {CATEGORY_OPTS.filter((c) => c !== 'All categories').map((c) => <option key={c}>{c}</option>)}
+              </select>
+              <select className="admin-select" value={alertForm.severity} onChange={(e) => setAlertForm((f) => ({ ...f, severity: e.target.value }))}>
+                {SEVERITY_OPTS.map((s) => <option key={s}>{s}</option>)}
+              </select>
+              <input
+                className="search-input"
+                placeholder="Region (e.g. Pan-India, Maharashtra)"
+                value={alertForm.region}
+                onChange={(e) => setAlertForm((f) => ({ ...f, region: e.target.value }))}
+                style={{ flex: 1, minWidth: 160 }}
+              />
+            </div>
+            <textarea
+              placeholder="Alert message shown to users on the Overview page…"
+              value={alertForm.message}
+              onChange={(e) => setAlertForm((f) => ({ ...f, message: e.target.value }))}
+              rows={4}
+              style={{
+                width: '100%', padding: '10px 12px', border: '1px solid var(--border)',
+                borderRadius: 8, fontSize: 13, lineHeight: 1.6, resize: 'vertical',
+                fontFamily: 'inherit', color: 'var(--ink)', boxSizing: 'border-box',
+              }}
+            />
+            <Button variant="primary" disabled={alertSaving} onClick={handleCreateAlert}>
+              {alertSaving ? 'Publishing…' : 'Publish alert'}
+            </Button>
+          </div>
+
+          <h3 style={{ margin: '28px 0 12px', fontSize: 15, fontWeight: 700 }}>Active alerts ({alerts.length})</h3>
+          {alerts.length === 0 && (
+            <p style={{ color: 'var(--muted)', fontSize: 13 }}>No active alerts.</p>
+          )}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {alerts.map((a) => (
+              <div key={a.id} className="admin-alert-card">
+                <div style={{ flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                    <strong style={{ fontSize: 14 }}>{a.title}</strong>
+                    <SeverityBadge level={a.severity} />
+                    <span className="flag" style={{ fontSize: 11 }}>{a.category}</span>
+                    <span style={{ fontSize: 11, color: 'var(--muted)' }}>{a.region}</span>
+                  </div>
+                  <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)', lineHeight: 1.5 }}>{a.message}</p>
+                  <small style={{ color: 'var(--muted)', fontSize: 11 }}>{new Date(a.created_at).toLocaleString('en-IN')}</small>
+                </div>
+                <Button
+                  variant="secondary"
+                  style={{ color: 'var(--danger, #c0392b)', flexShrink: 0 }}
+                  onClick={() => handleRemoveAlert(a.id)}
+                >
+                  Remove
+                </Button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* ── Tab 2: Audit Log */}
+      {activeTab === 2 && (
+        <section className="panel reports-table">
+          <div className="table-head audit-head">
+            <span>Actor</span>
+            <span>Action</span>
+            <span>Target</span>
+            <span>Details</span>
+            <span>Time</span>
+          </div>
+          {auditLog.length === 0 && (
+            <div style={{ padding: '32px 20px', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
+              No audit entries yet. Admin actions will appear here.
+            </div>
+          )}
+          {auditLog.map((entry) => (
+            <div className="table-row audit-row" key={entry.id}>
+              <span style={{ fontWeight: 600, fontSize: 13 }}>{entry.actor || '—'}</span>
+              <span>
+                <span className={`admin-action-badge admin-action-badge--${entry.action?.includes('DELETE') ? 'danger' : entry.action?.includes('ALERT') ? 'warn' : 'info'}`}>
+                  {entry.action}
+                </span>
+              </span>
+              <span style={{ fontFamily: 'monospace', fontSize: 12 }}>{entry.targetRef}</span>
+              <span style={{ fontSize: 12, color: 'var(--muted)' }}>{entry.details || '—'}</span>
+              <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>
+                {entry.timestamp ? new Date(entry.timestamp).toLocaleString('en-IN') : '—'}
+              </span>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {/* Admin disclaimer */}
+      <div className="admin-note" style={{ marginTop: 24 }}>
+        <Icon name="alert" />
+        <p>
+          Reports are user-submitted and unverified. Moderation controls privacy and sample visibility only.
+          It does not determine whether an allegation is true or whether any person is guilty.
+        </p>
+      </div>
+
+      {/* Inspect modal */}
+      {inspectItem && (
+        <InspectModal
+          item={inspectItem}
+          onClose={() => setInspectItem(null)}
+          onSave={handleSaveModeration}
+          onDelete={handleDelete}
+          onHide={handleQuickHide}
+        />
+      )}
+    </>
+  );
+}

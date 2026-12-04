@@ -1,0 +1,71 @@
+import React from 'react';
+import { Routes, Route, Navigate } from 'react-router-dom';
+import AppShell from '../layouts/AppShell';
+import ProtectedRoute from './ProtectedRoute';
+import LandingPage from '../pages/LandingPage';
+import LoginPage from '../pages/LoginPage';
+import SignupPage from '../pages/SignupPage';
+import ForgotPasswordPage from '../pages/ForgotPasswordPage';
+import OverviewPage from '../pages/OverviewPage';
+import ReportPage from '../pages/ReportPage';
+import MatchesPage from '../pages/MatchesPage';
+import JourneyPage from '../pages/JourneyPage';
+import PatternsPage from '../pages/PatternsPage';
+import SafetyPage from '../pages/SafetyPage';
+import TrendsPage from '../pages/TrendsPage';
+import MyReportsPage from '../pages/MyReportsPage';
+import SettingsPage from '../pages/SettingsPage';
+import AdminPage from '../pages/AdminPage';
+
+export default function AppRoutes() {
+  return (
+    <Routes>
+      {/* Public Landing & Auth */}
+      <Route path="/" element={<LandingPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/signup" element={<SignupPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+
+      {/* Workspace App Shell */}
+      <Route element={<AppShell />}>
+        <Route path="/overview" element={<OverviewPage />} />
+        <Route path="/report" element={<ReportPage />} />
+        <Route path="/matches" element={<MatchesPage />} />
+        <Route path="/journey" element={<JourneyPage />} />
+        <Route path="/patterns" element={<PatternsPage />} />
+        <Route path="/safety" element={<SafetyPage />} />
+        <Route path="/trends" element={<TrendsPage />} />
+
+        {/* Authenticated User Routes */}
+        <Route
+          path="/reports"
+          element={
+            <ProtectedRoute>
+              <MyReportsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/settings"
+          element={
+            <ProtectedRoute>
+              <SettingsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute>
+              <AdminPage />
+            </ProtectedRoute>
+          }
+        />
+      </Route>
+
+      {/* Fallback */}
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
+

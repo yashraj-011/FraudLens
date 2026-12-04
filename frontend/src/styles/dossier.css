@@ -1,0 +1,811 @@
+/* ==========================================================================
+   FRAUDLENS COMPLAINT DOSSIER MODAL & PRINT STYLES
+   ========================================================================== */
+
+/* Dossier Banner Card (shown on confirmation step) */
+.dossier-banner-card {
+  background: linear-gradient(135deg, #07111f 0%, #122444 100%);
+  border: 1px solid rgba(22, 200, 216, 0.25);
+  border-radius: 14px;
+  padding: 22px 26px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 18px 0 6px;
+  box-shadow: 0 8px 24px rgba(7, 17, 31, 0.18);
+}
+
+.dossier-banner-icon {
+  width: 56px;
+  height: 56px;
+  background: rgba(22, 200, 216, 0.14);
+  border: 1px solid rgba(22, 200, 216, 0.3);
+  color: #16c8d8;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.dossier-banner-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.badge-police-small {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #16c8d8;
+  background: rgba(22, 200, 216, 0.12);
+  border: 1px solid rgba(22, 200, 216, 0.25);
+  padding: 2px 8px;
+  border-radius: 10px;
+  margin-bottom: 6px;
+}
+
+.dossier-banner-info h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 700;
+  color: white;
+}
+
+.dossier-banner-info p {
+  margin: 0;
+  font-size: 13px;
+  color: #9cb1cc;
+  line-height: 1.45;
+}
+
+.dossier-banner-info p strong {
+  color: #c9ddf5;
+}
+
+.dossier-banner-card > .btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* Table Actions Cell */
+.table-actions-cell {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-action-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: white;
+  background: linear-gradient(135deg, #1769e0, #2380e8);
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.btn-action-primary:hover {
+  background: #0e55c5;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(23, 105, 224, 0.25);
+}
+
+.dossier-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(4, 11, 22, 0.75);
+  backdrop-filter: blur(6px);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow-y: auto;
+}
+
+.dossier-modal-container {
+  background: white;
+  width: min(960px, 100%);
+  max-height: 92vh;
+  border-radius: 14px;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(22, 200, 216, 0.2);
+}
+
+.dossier-modal-header {
+  background: var(--navy-950, #07111f);
+  color: white;
+  padding: 18px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  gap: 16px;
+}
+
+.dossier-header-title h2 {
+  margin: 4px 0 2px;
+  font-size: 19px;
+  font-weight: 700;
+  color: white;
+  letter-spacing: -0.3px;
+}
+
+.dossier-header-title p {
+  margin: 0;
+  font-size: 13px;
+  color: #9cb1cc;
+}
+
+.badge-police {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(22, 200, 216, 0.15);
+  color: #16c8d8;
+  border: 1px solid rgba(22, 200, 216, 0.3);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  padding: 3px 10px;
+  border-radius: 20px;
+}
+
+.dossier-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dossier-tabs {
+  display: flex;
+  background: rgba(255, 255, 255, 0.08);
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.dossier-tab {
+  background: transparent;
+  border: 0;
+  color: #a3b8d4;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.dossier-tab.active {
+  background: white;
+  color: var(--navy-950, #07111f);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.close-btn {
+  background: rgba(255, 255, 255, 0.1);
+  border: 0;
+  color: #c9d8ea;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.close-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  color: white;
+}
+
+/* Toolbar */
+.dossier-toolbar {
+  background: #f1f5fa;
+  padding: 12px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #dde5ef;
+  gap: 16px;
+}
+
+.toolbar-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #4a5d78;
+}
+
+.toolbar-info strong {
+  color: #1769e0;
+}
+
+.toolbar-buttons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Modal Body */
+.dossier-modal-body {
+  padding: 24px;
+  overflow-y: auto;
+  flex: 1;
+  background: #f8fafc;
+}
+
+/* Edit Form Styles */
+.dossier-edit-form {
+  background: white;
+  padding: 24px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+}
+
+.edit-banner {
+  background: #eef6ff;
+  border: 1px solid #c9e0ff;
+  padding: 14px 18px;
+  border-radius: 8px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  color: #1a4f8b;
+  font-size: 13.5px;
+  margin-bottom: 22px;
+}
+
+.edit-banner p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.form-section-title {
+  margin-bottom: 14px;
+}
+
+.form-section-title h4 {
+  margin: 0 0 2px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #10243e;
+}
+
+.form-section-title small {
+  color: #62748e;
+  font-size: 12px;
+}
+
+.form-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.dossier-edit-form .field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dossier-edit-form label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #3b4d66;
+}
+
+.dossier-edit-form input {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  font-size: 13.5px;
+  background: #fcfdfe;
+}
+
+.dossier-edit-form input:focus {
+  border-color: #1769e0;
+  background: white;
+  outline: none;
+}
+
+.edit-form-footer {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* ==========================================================================
+   PRINTABLE FORMAL DOSSIER SHEET (The Actual Document)
+   ========================================================================== */
+
+.printable-dossier {
+  background: white;
+  padding: 36px 40px;
+  border-radius: 8px;
+  border: 1px solid #d1d9e2;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+  color: #111;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+  font-size: 13.5px;
+}
+
+.hide-on-screen {
+  display: none !important;
+}
+
+.dossier-letterhead {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding-bottom: 20px;
+  border-bottom: 3px double #10243e;
+  margin-bottom: 18px;
+}
+
+.letterhead-crest {
+  width: 64px;
+  height: 64px;
+  background: #07111f;
+  color: #16c8d8;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.letterhead-text h3 {
+  margin: 0 0 3px;
+  font-size: 18px;
+  font-weight: 800;
+  color: #07111f;
+  letter-spacing: -0.3px;
+}
+
+.letterhead-text h4 {
+  margin: 0 0 2px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f3460;
+}
+
+.letterhead-text h5 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #556987;
+}
+
+.letterhead-meta {
+  font-size: 11.5px;
+  color: #667085;
+}
+
+.dossier-notice-box {
+  background: #fcf4f4;
+  border: 1px solid #f2c2c2;
+  border-left: 4px solid #c00000;
+  padding: 10px 14px;
+  font-size: 12px;
+  color: #661010;
+  margin-bottom: 20px;
+  line-height: 1.5;
+}
+
+.dossier-section {
+  margin-bottom: 22px;
+  page-break-inside: avoid;
+}
+
+.dossier-section-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1.5px solid #07111f;
+  padding-bottom: 4px;
+  margin-bottom: 10px;
+}
+
+.dossier-section-header span {
+  background: #07111f;
+  color: white;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 3px;
+  letter-spacing: 0.5px;
+}
+
+.dossier-section-header h4 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #07111f;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.dossier-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  margin-bottom: 6px;
+}
+
+.dossier-table td {
+  border: 1px solid #d0d7de;
+  padding: 8px 12px;
+  vertical-align: top;
+}
+
+.dossier-table .field-name {
+  background: #f6f8fa;
+  font-weight: 600;
+  color: #4a5568;
+  width: 22%;
+}
+
+.dossier-table .field-val {
+  color: #1a202c;
+}
+
+.dossier-table code {
+  font-family: monospace;
+  font-size: 12px;
+  background: #f1f5f9;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid #e2e8f0;
+}
+
+.dossier-narrative-box {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #24292f;
+}
+
+.dossier-narrative-box p {
+  margin: 0 0 6px;
+}
+
+.dossier-intelligence-box {
+  background: #f0f7ff;
+  border: 1px solid #c2e0ff;
+  padding: 12px 16px;
+  border-radius: 6px;
+  font-size: 12.5px;
+}
+
+.dossier-intelligence-box ul {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+
+.dossier-intelligence-box li {
+  margin-bottom: 3px;
+}
+
+.legal-provisions, .prayer-list {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.legal-provisions li, .prayer-list li {
+  margin-bottom: 6px;
+}
+
+.dossier-signature-block {
+  margin-top: 30px;
+  padding-top: 16px;
+  border-top: 1.5px solid #07111f;
+  page-break-inside: avoid;
+}
+
+.dossier-signature-block p {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #333;
+  margin-bottom: 24px;
+}
+
+.signature-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 10px;
+}
+
+.sig-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.sig-line {
+  align-items: center;
+  min-width: 220px;
+}
+
+.sig-placeholder {
+  width: 100%;
+  height: 48px;
+  border-bottom: 1.5px solid #333;
+  margin-bottom: 4px;
+}
+
+.dossier-footer-note {
+  margin-top: 36px;
+  padding-top: 12px;
+  border-top: 1px dashed #cbd5e1;
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: #8c9ba5;
+}
+
+/* ==========================================================================
+   RESPONSIVE STYLES
+   ========================================================================== */
+@media (max-width: 760px) {
+  .dossier-modal-backdrop {
+    padding: 10px;
+  }
+
+  .dossier-modal-container {
+    max-height: 96vh;
+    border-radius: 10px;
+  }
+
+  .dossier-modal-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+
+  .dossier-header-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .dossier-tabs {
+    flex: 1;
+  }
+
+  .dossier-tab {
+    flex: 1;
+    justify-content: center;
+    font-size: 12px;
+    padding: 6px 10px;
+  }
+
+  .dossier-toolbar {
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px 16px;
+  }
+
+  .toolbar-buttons {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .toolbar-buttons .btn {
+    flex: 1;
+    min-width: 120px;
+    font-size: 12px;
+    padding: 0 12px;
+  }
+
+  .dossier-modal-body {
+    padding: 14px;
+  }
+
+  .printable-dossier {
+    padding: 20px 16px;
+  }
+
+  .dossier-letterhead {
+    flex-direction: column;
+    text-align: center;
+    gap: 12px;
+  }
+
+  .letterhead-text h3 {
+    font-size: 15px;
+  }
+
+  .dossier-table td {
+    display: block;
+    width: 100% !important;
+  }
+
+  .form-grid-3 {
+    grid-template-columns: 1fr;
+  }
+
+  .form-grid-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .signature-row {
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .dossier-footer-note {
+    flex-direction: column;
+    gap: 4px;
+    text-align: center;
+  }
+
+  .dossier-banner-card {
+    flex-direction: column;
+    text-align: center;
+    padding: 18px;
+  }
+
+  .dossier-banner-card > .btn {
+    width: 100%;
+  }
+}
+
+/* ==========================================================================
+   PRINT-SPECIFIC STYLES (@media print)
+   Uses the visibility trick: hide everything globally, then reveal only
+   the .printable-dossier and its descendants. This works regardless of
+   how deeply the modal is nested in the React component tree.
+   ========================================================================== */
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+
+  /* 1. Make every element on the page invisible */
+  body * {
+    visibility: hidden !important;
+  }
+
+  /* 2. Reset body chrome */
+  body {
+    background: white !important;
+    color: black !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* 3. The printable dossier and ALL its ancestors must be visible
+        and positioned so the browser can lay it out on the page. */
+  .dossier-modal-backdrop,
+  .dossier-modal-container,
+  .dossier-modal-body,
+  .printable-dossier,
+  .printable-dossier * {
+    visibility: visible !important;
+  }
+
+  /* 4. Pull the modal out of its fixed overlay into normal flow */
+  .dossier-modal-backdrop {
+    position: absolute !important;
+    inset: 0 !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    z-index: auto !important;
+  }
+
+  .dossier-modal-container {
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    height: auto !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+  }
+
+  .dossier-modal-body {
+    position: static !important;
+    padding: 0 !important;
+    background: white !important;
+    overflow: visible !important;
+  }
+
+  /* 5. Force the printable dossier to show (override .hide-on-screen) */
+  .printable-dossier {
+    display: block !important;
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 10mm !important;
+    margin: 0 !important;
+    font-size: 11pt !important;
+    background: white !important;
+  }
+
+  .printable-dossier.hide-on-screen {
+    display: block !important;
+  }
+
+  /* 6. Dossier table formatting for print */
+  .letterhead-crest {
+    border: 1px solid #000 !important;
+    background: #000 !important;
+    color: #fff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .dossier-table td {
+    border: 1px solid #000 !important;
+  }
+
+  .dossier-table .field-name {
+    background: #f0f0f0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .dossier-notice-box {
+    border-left: 4px solid #000 !important;
+    background: #f8f8f8 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .dossier-intelligence-box {
+    background: #f0f7ff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .dossier-section {
+    page-break-inside: avoid;
+  }
+
+  .dossier-signature-block {
+    page-break-inside: avoid;
+  }
+}
+

@@ -1,0 +1,66 @@
+import axios from 'axios';
+import { supabase } from './supabaseClient';
+
+// In Vite dev mode, relative '/api' utilizes Vite's proxy configured in vite.config.js,
+// avoiding hardcoded port mismatches and CORS issues.
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_URL || '/api',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+// Attach session token and Supabase JWT automatically
+api.interceptors.request.use(async (config) => {
+  let sessionToken = localStorage.getItem('fraudlens_session_token');
+  if (!sessionToken) {
+    sessionToken = `usr_${Math.random().toString(36).substring(2, 12)}_${Date.now()}`;
+    localStorage.setItem('fraudlens_session_token', sessionToken);
+  }
+  config.headers['x-session-token'] = sessionToken;
+
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.access_token) {
+      config.headers['Authorization'] = `Bearer ${session.access_token}`;
+    }
+  } catch {
+    // Proceed without JWT if Supabase session check fails
+  }
+
+  return config;
+});
+
+export const incidentApi = {
+  create: (data) => api.post('/incidents', data),
+  getAll: (params) => api.get('/incidents', { params }),
+  getById: (id) => api.get(`/incidents/${id}`),
+  getMatches: (id) => api.get(`/incidents/${id}/matches`),
+  submitFeedback: (id, data) => api.post(`/incidents/${id}/feedback`, data),
+  getAlerts: () => api.get('/incidents/alerts'),
+  getAdminMe: () => api.get('/incidents/admin/me'),
+  getAdminQueue: () => api.get('/incidents/admin/queue'),
+  updateModeration: (id, data) => api.patch(`/incidents/admin/${id}`, data),
+  deleteIncident: (id) => api.delete(`/incidents/admin/${id}`),
+  getAuditLog: () => api.get('/incidents/admin/audit-log'),
+  exportIncidents: (format = 'json') =>
+    api.get(`/incidents/admin/export?format=${format}`, {
+      responseType: format === 'csv' ? 'blob' : 'json',
+    }),
+  createAlert: (data) => api.post('/incidents/admin/alerts', data),
+  deleteAlert: (id) => api.delete(`/incidents/admin/alerts/${id}`),
+};
+
+export const statsApi = {
+  getOverview: () => api.get('/stats/overview'),
+  getTrends: () => api.get('/stats/trends'),
+};
+
+export const knowledgeApi = {
+  getCategories: () => api.get('/knowledge-base/categories'),
+  getJourney: (category) => api.get(`/knowledge-base/journeys/${encodeURIComponent(category)}`),
+  getPatterns: () => api.get('/knowledge-base/patterns'),
+  getSafety: (category) => api.get(`/knowledge-base/safety/${encodeURIComponent(category)}`),
+};
+
+export default api;
