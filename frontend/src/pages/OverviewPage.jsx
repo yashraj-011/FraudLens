@@ -5,7 +5,8 @@ import DemoNotice from '../components/common/DemoNotice';
 import Button from '../components/common/Button';
 import Icon from '../components/common/Icon';
 import { useIncidents } from '../context/IncidentContext';
-import { statsApi } from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import { statsApi, incidentApi } from '../services/api';
 
 function PanelHead({ title, subtitle, action, onAction }) {
   return (
@@ -25,15 +26,32 @@ function PanelHead({ title, subtitle, action, onAction }) {
 }
 
 function LineChart({ trendData }) {
-  const points = [[0, 160], [124, 132], [248, 105], [372, 78], [496, 66], [620, 36]];
-  const months = ['Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar'];
+  const data =
+    trendData && trendData.length > 0
+      ? trendData
+      : [
+          { month: 'Oct', volume: 0 },
+          { month: 'Nov', volume: 0 },
+          { month: 'Dec', volume: 0 },
+          { month: 'Jan', volume: 0 },
+          { month: 'Feb', volume: 0 },
+          { month: 'Mar', volume: 0 },
+        ];
+  const maxVol = Math.max(...data.map((d) => d.volume), 10);
+  const stepX = data.length > 1 ? 620 / (data.length - 1) : 620;
+  const points = data.map((d, i) => [
+    Math.round(i * stepX),
+    Math.round(190 - (d.volume / maxVol) * 165),
+  ]);
+  const lineD = points.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x} ${y}`).join(' ');
+  const areaD = `${lineD} V210 H0 Z`;
 
   return (
     <div className="line-chart">
       <div className="y-labels">
-        <span>300</span>
-        <span>200</span>
-        <span>100</span>
+        <span>{maxVol}</span>
+        <span>{Math.round(maxVol * 0.66)}</span>
+        <span>{Math.round(maxVol * 0.33)}</span>
         <span>0</span>
       </div>
       <svg viewBox="0 0 620 210" preserveAspectRatio="none">
@@ -44,37 +62,34 @@ function LineChart({ trendData }) {
           </linearGradient>
         </defs>
         <path className="grid-lines" d="M0 10H620M0 70H620M0 130H620M0 190H620" />
-        <path
-          className="area"
-          d="M0 160 C60 145 85 150 124 132 S210 82 248 105 S330 120 372 78 S450 54 496 66 S570 25 620 36 V210H0Z"
-        />
-        <path
-          className="line"
-          d="M0 160 C60 145 85 150 124 132 S210 82 248 105 S330 120 372 78 S450 54 496 66 S570 25 620 36"
-        />
+        <path className="area" d={areaD} />
+        <path className="line" d={lineD} />
         <g>
-          {points.map(([x, y]) => (
-            <circle key={x} cx={x} cy={y} r="4" />
+          {points.map(([x, y], idx) => (
+            <circle key={idx} cx={x} cy={y} r="4" />
           ))}
         </g>
       </svg>
       <div className="x-labels">
-        {months.map((m) => (
-          <span key={m}>{m}</span>
+        {data.map((d) => (
+          <span key={d.month}>{d.month}</span>
         ))}
       </div>
     </div>
   );
 }
 
-function DonutChart({ total = '1,247' }) {
-  const legendItems = [
-    ['Payment / UPI', '28%', 'blue'],
-    ['Investment', '22%', 'cyan'],
-    ['Phishing', '18%', 'purple'],
-    ['Shopping', '14%', 'gold'],
-    ['Other', '18%', 'gray'],
-  ];
+function DonutChart({ total = '0', categories }) {
+  const legendItems =
+    categories && categories.length > 0
+      ? categories.map((c) => [c.label, `${c.percentage}%`, c.color || 'blue'])
+      : [
+          ['Payment / UPI', '28%', 'blue'],
+          ['Investment', '22%', 'cyan'],
+          ['Phishing', '18%', 'purple'],
+          ['Shopping', '14%', 'gold'],
+          ['Other', '18%', 'gray'],
+        ];
 
   return (
     <div className="donut-wrap">
@@ -106,7 +121,11 @@ function Bars({ methods }) {
     ['Impersonation', 41],
   ];
 
-  const list = methods || defaultMethods;
+  const list =
+    methods && methods.length > 0
+      ? methods.map((m) => [m.method, m.frequency])
+      : defaultMethods;
+  const maxVal = Math.max(...list.map(([, v]) => v), 1);
 
   return (
     <div className="bars">
@@ -117,7 +136,7 @@ function Bars({ methods }) {
             <b>{value}</b>
           </div>
           <i>
-            <em style={{ width: `${value}%` }} />
+            <em style={{ width: `${Math.round((value / maxVal) * 100)}%` }} />
           </i>
         </div>
       ))}
@@ -127,8 +146,9 @@ function Bars({ methods }) {
 
 export default function OverviewPage() {
   const navigate = useNavigate();
-  const { profileName } = useIncidents();
+  const { profileName, isAuthenticated } = useAuth();
   const [stats, setStats] = useState(null);
+  const [alerts, setAlerts] = useState([]);
 
   useEffect(() => {
     let isMounted = true;
@@ -140,6 +160,16 @@ export default function OverviewPage() {
         }
       })
       .catch((err) => console.error(err));
+
+    incidentApi
+      .getAlerts()
+      .then((res) => {
+        if (isMounted && res.data.success) {
+          setAlerts(res.data.data || []);
+        }
+      })
+      .catch(() => {});
+
     return () => {
       isMounted = false;
     };
@@ -150,7 +180,7 @@ export default function OverviewPage() {
   const similarPatterns = stats?.kpis?.similar_patterns || '36';
   const reportsThisMonth = stats?.kpis?.reports_this_month || '128';
 
-  const firstName = profileName.split(' ')[0] || 'Arjun';
+  const firstName = isAuthenticated ? (profileName?.split(' ')[0] || 'there') : 'there';
 
   return (
     <>
@@ -166,6 +196,36 @@ export default function OverviewPage() {
       />
 
       <DemoNotice />
+
+      {alerts.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 18 }}>
+          {alerts.map((alert) => (
+            <div
+              key={alert.id}
+              style={{
+                display: 'flex',
+                gap: 12,
+                alignItems: 'flex-start',
+                padding: '14px 16px',
+                borderRadius: 10,
+                background: alert.severity === 'high' ? '#fff2f2' : '#fff8e6',
+                border: `1px solid ${alert.severity === 'high' ? '#f5c2c7' : '#ffe29a'}`,
+              }}
+            >
+              <Icon name="alert" size={18} />
+              <div style={{ flex: 1 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
+                  <strong style={{ fontSize: 14, color: 'var(--ink)' }}>{alert.title}</strong>
+                  <span className={alert.severity === 'high' ? 'flag danger' : 'flag'}>{alert.severity || 'high'}</span>
+                  <span className="flag">{alert.category}</span>
+                  {alert.region && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{alert.region}</span>}
+                </div>
+                <p style={{ margin: 0, fontSize: 13, color: 'var(--ink)', lineHeight: 1.5 }}>{alert.message}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* KPI Cards */}
       <div className="stat-grid">
@@ -202,7 +262,7 @@ export default function OverviewPage() {
             action="Last 6 months"
             onAction={() => navigate('/trends')}
           />
-          <LineChart />
+          <LineChart trendData={stats?.monthly_trend} />
         </section>
 
         <section className="panel">
@@ -212,7 +272,7 @@ export default function OverviewPage() {
             action="All categories"
             onAction={() => navigate('/patterns')}
           />
-          <DonutChart total={totalReported} />
+          <DonutChart total={totalReported} categories={stats?.category_distribution} />
         </section>
 
         <section className="panel">
@@ -222,7 +282,7 @@ export default function OverviewPage() {
             action="Explore"
             onAction={() => navigate('/patterns')}
           />
-          <Bars />
+          <Bars methods={stats?.common_methods} />
         </section>
 
         <section className="panel recent-panel">

@@ -10,6 +10,7 @@ const navItems = [
   { path: '/report', label: 'Report an Incident', icon: 'plus' },
   { path: '/patterns', label: 'Explore Fraud Patterns', icon: 'nodes' },
   { path: '/matches', label: 'Similar Incidents', icon: 'match', dynamicBadge: true },
+  { path: '/checker', label: 'Scam Checker', icon: 'search' },
   { path: '/trends', label: 'Fraud Trends', icon: 'chart' },
   { path: '/safety', label: 'Safety Center', icon: 'life' },
   { path: '/reports', label: 'My Reports', icon: 'file' },

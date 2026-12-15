@@ -40,7 +40,7 @@ const defaultIncidents = [
 
 export default function MatchesPage() {
   const navigate = useNavigate();
-  const { submittedReport, activeMatches } = useIncidents();
+  const { submittedReport, activeMatches, userReports, selectReport } = useIncidents();
 
   const [incidentsList, setIncidentsList] = useState(defaultIncidents);
   const [searchQuery, setSearchQuery] = useState('');
@@ -49,6 +49,69 @@ export default function MatchesPage() {
   const [selectedCategory, setSelectedCategory] = useState('All categories');
   const [sortOrder, setSortOrder] = useState('desc');
   const [showDossierModal, setShowDossierModal] = useState(false);
+  const [unlockTarget, setUnlockTarget] = useState(null);
+  const [unlockLoading, setUnlockLoading] = useState(false);
+  const [unlockError, setUnlockError] = useState('');
+
+  const handleUnlockPayment = async () => {
+    if (!unlockTarget) return;
+    setUnlockLoading(true);
+    setUnlockError('');
+    const isBundle = Array.isArray(unlockTarget.bundleRefs);
+    const payload = isBundle
+      ? { target_references: unlockTarget.bundleRefs }
+      : { target_reference: unlockTarget.id };
+
+    try {
+      const orderRes = await incidentApi.createUnlockOrder(payload);
+      const order = orderRes.data?.data;
+
+      if (order?.mode === 'razorpay' && window.Razorpay && order.keyId) {
+        const rzp = new window.Razorpay({
+          key: order.keyId,
+          amount: order.amount,
+          currency: order.currency,
+          name: 'FraudLens',
+          description: isBundle ? `Unlock All ${unlockTarget.bundleRefs.length} Matches` : `Unlock Full Report ${unlockTarget.id}`,
+          order_id: order.orderId,
+          handler: async (response) => {
+            await incidentApi.verifyUnlockPayment({
+              ...payload,
+              mode: 'razorpay',
+              ...response,
+            });
+            setUnlockTarget(null);
+            if (submittedReport?.public_reference) {
+              await selectReport({
+                id: submittedReport.public_reference,
+                cat: submittedReport.fraud_category,
+                fullReport: submittedReport,
+              });
+            }
+          },
+        });
+        rzp.open();
+      } else {
+        await incidentApi.verifyUnlockPayment({
+          ...payload,
+          mode: 'demo',
+          razorpay_order_id: order?.orderId,
+        });
+        setUnlockTarget(null);
+        if (submittedReport?.public_reference) {
+          await selectReport({
+            id: submittedReport.public_reference,
+            cat: submittedReport.fraud_category,
+            fullReport: submittedReport,
+          });
+        }
+      }
+    } catch (err) {
+      setUnlockError(err.response?.data?.error || 'Payment failed. Please try again.');
+    } finally {
+      setUnlockLoading(false);
+    }
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -118,7 +181,24 @@ export default function MatchesPage() {
         title="Similar incidents"
         description="Compare your reported journey with privacy-screened examples."
         actions={
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+            {userReports.length > 0 && (
+              <select
+                className="admin-select"
+                aria-label="Select submitted report"
+                value={submittedReport?.public_reference || ''}
+                onChange={(e) => {
+                  const chosen = userReports.find((r) => r.id === e.target.value);
+                  if (chosen) selectReport(chosen);
+                }}
+              >
+                {userReports.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.id} · {r.cat}
+                  </option>
+                ))}
+              </select>
+            )}
             {hasSubmitted && (
               <Button variant="primary" onClick={() => setShowDossierModal(true)} icon="printer">
                 Export Complaint Dossier
@@ -298,6 +378,11 @@ export default function MatchesPage() {
                 <span>
                   <Icon name="phone" size={13} /> {item.platform}
                 </span>
+                {hasSubmitted && !item.isLocked && (
+                  <span style={{ padding: '2px 8px', borderRadius: 999, background: '#eefaf3', color: '#1a7f4b', fontSize: 11, fontWeight: 700 }}>
+                    Unlocked ✓
+                  </span>
+                )}
               </div>
               <p>{item.summary}</p>
               <strong className="stage-label">Reported stages</strong>
@@ -313,14 +398,35 @@ export default function MatchesPage() {
                 <span>Reported outcome</span>
                 <strong>{item.outcome}</strong>
               </div>
+              {item.isLocked && (
+                <div
+                  style={{
+                    marginTop: 10,
+                    padding: '10px 12px',
+                    borderRadius: 8,
+                    background: '#fff8e6',
+                    border: '1px solid #ffe29a',
+                    fontSize: 12,
+                    color: '#7f6b48',
+                  }}
+                >
+                  🔒 Preview only — Unlock full narrative, all stages, and outcome for <strong>₹49</strong>.
+                </div>
+              )}
             </div>
 
-            <Button
-              variant={index === 0 ? 'primary' : 'secondary'}
-              onClick={() => navigate('/journey')}
-            >
-              View incident <Icon name="arrow" size={15} />
-            </Button>
+            {item.isLocked ? (
+              <Button variant="primary" onClick={() => setUnlockTarget(item)}>
+                Unlock Full Report (₹49)
+              </Button>
+            ) : (
+              <Button
+                variant={index === 0 ? 'primary' : 'secondary'}
+                onClick={() => navigate('/journey', { state: { incident: item } })}
+              >
+                View incident <Icon name="arrow" size={15} />
+              </Button>
+            )}
           </article>
         ))}
 
@@ -332,6 +438,72 @@ export default function MatchesPage() {
           </div>
         )}
       </div>
+
+      {/* Unlock Report Payment Modal */}
+      {unlockTarget && (
+        <div
+          onClick={() => setUnlockTarget(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9999,
+            background: 'rgba(10, 20, 38, 0.6)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: '#fff',
+              borderRadius: 14,
+              maxWidth: 440,
+              width: '100%',
+              boxShadow: '0 20px 50px rgba(0, 0, 0, 0.25)',
+              overflow: 'hidden',
+            }}
+          >
+            <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: 'var(--ink)' }}>Unlock Full Similar Report</h2>
+                <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--muted)' }}>
+                  {unlockTarget.id} · {unlockTarget.category}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setUnlockTarget(null)}
+                aria-label="Close"
+                style={{ border: 0, background: 'transparent', fontSize: 22, cursor: 'pointer', color: 'var(--muted)' }}
+              >
+                ×
+              </button>
+            </div>
+            <div style={{ padding: '18px 20px' }}>
+              <p style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--ink)', lineHeight: 1.5 }}>
+                Unlock the complete incident narrative, all reported fraud stages, financial outcome details, and full journey map.
+              </p>
+              <div style={{ padding: '12px 14px', borderRadius: 8, background: '#f8fafc', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: 13, fontWeight: 600 }}>
+                  {Array.isArray(unlockTarget.bundleRefs) ? `Bundle (${unlockTarget.bundleRefs.length} reports)` : 'One-time unlock fee'}
+                </span>
+                <strong style={{ fontSize: 18, color: 'var(--blue)' }}>
+                  {Array.isArray(unlockTarget.bundleRefs) ? '₹99' : '₹49'}
+                </strong>
+              </div>
+              {unlockError && <p style={{ color: '#c0392b', fontSize: 12, marginTop: 10 }}>{unlockError}</p>}
+            </div>
+            <div style={{ padding: '14px 20px', borderTop: '1px solid var(--border)', display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+              <Button variant="secondary" onClick={() => setUnlockTarget(null)} disabled={unlockLoading}>Cancel</Button>
+              <Button variant="primary" onClick={handleUnlockPayment} disabled={unlockLoading}>
+                {unlockLoading ? 'Processing…' : Array.isArray(unlockTarget.bundleRefs) ? 'Pay ₹99 & Unlock All' : 'Pay ₹49 & Unlock'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Complaint Dossier Modal */}
       <ComplaintDossierModal

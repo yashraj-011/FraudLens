@@ -16,6 +16,7 @@ import TrendsPage from '../pages/TrendsPage';
 import MyReportsPage from '../pages/MyReportsPage';
 import SettingsPage from '../pages/SettingsPage';
 import AdminPage from '../pages/AdminPage';
+import ScamCheckerPage from '../pages/ScamCheckerPage';
 
 export default function AppRoutes() {
   return (
@@ -35,6 +36,7 @@ export default function AppRoutes() {
         <Route path="/patterns" element={<PatternsPage />} />
         <Route path="/safety" element={<SafetyPage />} />
         <Route path="/trends" element={<TrendsPage />} />
+        <Route path="/checker" element={<ScamCheckerPage />} />
 
         {/* Authenticated User Routes */}
         <Route
@@ -56,7 +58,7 @@ export default function AppRoutes() {
         <Route
           path="/admin"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute requireAdmin>
               <AdminPage />
             </ProtectedRoute>
           }

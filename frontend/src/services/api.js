@@ -38,6 +38,10 @@ export const incidentApi = {
   getMatches: (id) => api.get(`/incidents/${id}/matches`),
   submitFeedback: (id, data) => api.post(`/incidents/${id}/feedback`, data),
   getAlerts: () => api.get('/incidents/alerts'),
+  checkIdentifier: (q) => api.get('/incidents/check-identifier', { params: { q } }),
+  createUnlockOrder: (payload) =>
+    api.post('/incidents/unlock/create-order', typeof payload === 'string' ? { target_reference: payload } : payload),
+  verifyUnlockPayment: (data) => api.post('/incidents/unlock/verify', data),
   getAdminMe: () => api.get('/incidents/admin/me'),
   getAdminQueue: () => api.get('/incidents/admin/queue'),
   updateModeration: (id, data) => api.patch(`/incidents/admin/${id}`, data),

@@ -134,23 +134,68 @@ export class IncidentService {
     };
   }
 
-  static async findMatches(incident) {
+  static unlockedReports = new Map();
+
+  static isReportUnlocked(callerTokens, targetRef) {
+    const tokens = Array.isArray(callerTokens) ? callerTokens.filter(Boolean) : [callerTokens].filter(Boolean);
+    for (const t of tokens) {
+      if (this.unlockedReports.get(t)?.has(targetRef)) return true;
+    }
+    return false;
+  }
+
+  static unlockReport(callerTokens, targetRefOrRefs, paymentInfo = {}) {
+    const tokens = Array.isArray(callerTokens) ? callerTokens.filter(Boolean) : [callerTokens].filter(Boolean);
+    const refs = Array.isArray(targetRefOrRefs) ? targetRefOrRefs.filter(Boolean) : [targetRefOrRefs].filter(Boolean);
+    const key = tokens[0] || 'guest';
+    if (!this.unlockedReports.has(key)) {
+      this.unlockedReports.set(key, new Set());
+    }
+    const set = this.unlockedReports.get(key);
+    for (const ref of refs) {
+      set.add(ref);
+      if (isLiveSupabase && supabase) {
+        supabase
+          .from('unlocked_reports')
+          .insert([{
+            user_token: key,
+            target_reference: ref,
+            payment_id: paymentInfo.razorpay_payment_id || paymentInfo.razorpay_order_id || 'demo',
+            amount: paymentInfo.amount || 4900,
+            unlocked_at: new Date().toISOString(),
+          }])
+          .then(() => {})
+          .catch(() => {});
+      }
+    }
+    return true;
+  }
+
+  static async findMatches(incident, callerTokens = []) {
     const candidates = localIncidents.filter(c => c.public_reference !== incident.public_reference);
 
     const scored = candidates.map(candidate => {
       const sim = calculateIncidentSimilarity(incident, candidate, candidates);
+      const unlocked = this.isReportUnlocked(callerTokens, candidate.public_reference);
+      const fullSummary = candidate.sanitized_description || '';
+      const fullStages = candidate.fraud_journey_stages || [];
+      const fullOutcome = candidate.loss_range !== 'None' ? `${candidate.loss_range} reported loss` : 'No financial loss reported';
+
       return {
         id: candidate.public_reference,
         uuid: candidate.id,
         score: sim.score,
         category: candidate.fraud_category,
-        summary: candidate.sanitized_description,
-        stages: candidate.fraud_journey_stages || [],
-        outcome: candidate.loss_range !== 'None' ? `${candidate.loss_range} reported loss` : 'No financial loss reported',
+        summary: unlocked
+          ? fullSummary
+          : `${fullSummary.slice(0, 110).trim()}${fullSummary.length > 110 ? '...' : ''}`,
+        stages: unlocked ? fullStages : fullStages.slice(0, 2),
+        outcome: unlocked ? fullOutcome : 'Locked — Unlock full report to view outcome',
         platform: candidate.platform,
         matchingFeatures: sim.matchingFeatures,
         differingFeatures: sim.differingFeatures,
         isEligible: sim.isEligibleMatch,
+        isLocked: !unlocked,
       };
     });
 
@@ -159,15 +204,21 @@ export class IncidentService {
       .sort((a, b) => b.score - a.score)
       .slice(0, 5);
 
-    const highestScore = eligible.length > 0 ? eligible[0].score : (scored.length > 0 ? scored[0].score : 0);
-    const topMatch = eligible[0] || scored[0] || null;
+    const reasonableFallback = scored
+      .filter(s => s.score >= 15)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3);
+
+    const finalMatches = eligible.length > 0 ? eligible : reasonableFallback;
+    const highestScore = finalMatches.length > 0 ? finalMatches[0].score : 0;
+    const topMatch = finalMatches[0] || null;
 
     return {
       highest_score: highestScore,
       highest_similarity: highestScore,
       matching_attributes: topMatch ? topMatch.matchingFeatures : [],
       differing_attributes: topMatch ? topMatch.differingFeatures : [],
-      matches: eligible.length > 0 ? eligible : scored.slice(0, 3),
+      matches: finalMatches,
     };
   }
 
@@ -431,5 +482,101 @@ export class IncidentService {
       sanitized_description: inc.sanitized_description,
       created_at: inc.created_at,
     }));
+  }
+
+  static matchFeedback = [];
+
+  static async recordMatchFeedback(reference, feedback, sessionToken) {
+    const entry = {
+      id: `fb-${Date.now()}`,
+      public_reference: reference,
+      session_token: sessionToken || 'anonymous',
+      helpful: feedback.helpful !== false,
+      comment: feedback.comment || '',
+      created_at: new Date().toISOString(),
+    };
+    this.matchFeedback.unshift(entry);
+    if (isLiveSupabase && supabase) {
+      try {
+        await supabase.from('match_feedback').insert([entry]);
+      } catch {
+        // Ignore if match_feedback table is not provisioned
+      }
+    }
+    return entry;
+  }
+
+  static async checkIdentifier(rawQuery) {
+    await this.init();
+    const q = (rawQuery || '').trim();
+    if (!q || q.length < 3) {
+      return {
+        query: q,
+        identifierType: 'Unknown',
+        matchCount: 0,
+        riskLevel: 'None',
+        categories: [],
+        platforms: [],
+        recentMatches: [],
+      };
+    }
+
+    const qLower = q.toLowerCase();
+    const digitsOnly = q.replace(/\D/g, '');
+    const isPhone = digitsOnly.length >= 7 && /^[\d\s+\-()]+$/.test(q);
+    const isUpi = /^[a-z0-9._-]+@[a-z0-9.-]+$/i.test(q);
+    const isUrl = /^https?:\/\//i.test(q) || /\.[a-z]{2,}(\/|$)/i.test(qLower);
+
+    const identifierType = isUpi
+      ? 'UPI ID / Handle'
+      : isPhone
+      ? 'Phone Number'
+      : isUrl
+      ? 'URL / Domain'
+      : 'Handle / Keyword';
+
+    const matched = localIncidents.filter((inc) => {
+      const haystack = [
+        inc.title,
+        inc.description,
+        inc.sanitized_description,
+        inc.platform,
+        inc.contact_channel,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+
+      if (haystack.includes(qLower)) return true;
+      if (isPhone && digitsOnly.length >= 7) {
+        const haystackDigits = haystack.replace(/\D/g, '');
+        if (haystackDigits.includes(digitsOnly)) return true;
+      }
+      return false;
+    });
+
+    const matchCount = matched.length;
+    const riskLevel = matchCount >= 3 ? 'High' : matchCount >= 1 ? 'Medium' : 'None';
+    const categories = [...new Set(matched.map((m) => m.fraud_category).filter(Boolean))];
+    const platforms = [...new Set(matched.map((m) => m.platform).filter(Boolean))];
+
+    const recentMatches = matched.slice(0, 6).map((m) => ({
+      public_reference: m.public_reference,
+      fraud_category: m.fraud_category,
+      platform: m.platform,
+      incident_date: m.incident_date,
+      loss_range: m.loss_range || 'None',
+      title: m.title,
+    }));
+
+    return {
+      query: q,
+      identifierType,
+      matchCount,
+      riskLevel,
+      categories,
+      platforms,
+      recentMatches,
+    };
   }
 }

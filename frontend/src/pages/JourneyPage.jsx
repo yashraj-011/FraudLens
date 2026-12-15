@@ -1,8 +1,20 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader';
 import Icon from '../components/common/Icon';
 import { knowledgeApi } from '../services/api';
+import { useIncidents } from '../context/IncidentContext';
+
+const CATEGORY_OPTIONS = [
+  'Investment Scam',
+  'Sextortion or Online Blackmail',
+  'Phishing',
+  'Identity Theft',
+  'Online Shopping Fraud',
+  'Job Fraud',
+  'Loan Scam',
+  'Romance Scam',
+];
 
 const defaultInvestmentStages = [
   ['Unexpected contact', 'An unknown person starts a conversation through a messaging platform.', 'Unsolicited financial advice', '31'],
@@ -29,15 +41,28 @@ const sampleQuotes = [
 
 export default function JourneyPage() {
   const navigate = useNavigate();
-  const [journeyType, setJourneyType] = useState('investment');
-  const [selectedStageIndex, setSelectedStageIndex] = useState(2);
+  const location = useLocation();
+  const inspectedIncident = location.state?.incident || null;
+  const { submittedReport, userReports, selectReport } = useIncidents();
+  const activeIncident = inspectedIncident || submittedReport;
+  const activeRef = activeIncident?.public_reference || activeIncident?.id;
+  const activeCat = activeIncident?.fraud_category || activeIncident?.category || 'Investment Scam';
+
+  const [selectedCategory, setSelectedCategory] = useState(activeCat);
+  const [selectedStageIndex, setSelectedStageIndex] = useState(0);
   const [stagesData, setStagesData] = useState(defaultInvestmentStages);
 
   useEffect(() => {
+    if (activeCat) {
+      setSelectedCategory(activeCat);
+      setSelectedStageIndex(0);
+    }
+  }, [activeRef, activeCat]);
+
+  useEffect(() => {
     let isMounted = true;
-    const cat = journeyType === 'investment' ? 'Investment Scam' : 'Sextortion or Online Blackmail';
     knowledgeApi
-      .getJourney(cat)
+      .getJourney(selectedCategory)
       .then((res) => {
         if (isMounted && res.data.success && res.data.data.stages) {
           const formatted = res.data.data.stages.map((s) => [
@@ -50,15 +75,21 @@ export default function JourneyPage() {
         }
       })
       .catch(() => {
-        setStagesData(journeyType === 'investment' ? defaultInvestmentStages : defaultBlackmailStages);
+        setStagesData(
+          selectedCategory.toLowerCase().includes('blackmail')
+            ? defaultBlackmailStages
+            : defaultInvestmentStages
+        );
       });
 
     return () => {
       isMounted = false;
     };
-  }, [journeyType]);
+  }, [selectedCategory]);
 
-  const activeStages = stagesData.length > 0 ? stagesData : (journeyType === 'investment' ? defaultInvestmentStages : defaultBlackmailStages);
+  const activeStages = stagesData.length > 0
+    ? stagesData
+    : (selectedCategory.toLowerCase().includes('blackmail') ? defaultBlackmailStages : defaultInvestmentStages);
   const currentStage = activeStages[selectedStageIndex] || activeStages[0];
 
   return (
@@ -66,29 +97,45 @@ export default function JourneyPage() {
       <PageHeader
         eyebrow="Signature analysis"
         title="Fraud journey mapping"
-        description="Explore how reported incidents unfold, stage by stage."
+        description={
+          activeRef
+            ? `Mapped for ${activeRef} (${activeCat})`
+            : 'Explore how reported incidents unfold, stage by stage.'
+        }
         actions={
-          <div className="segmented">
-            <button
-              className={journeyType === 'investment' ? 'active' : ''}
-              onClick={() => {
-                setJourneyType('investment');
-                setSelectedStageIndex(2);
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            {userReports.length > 0 && (
+              <select
+                className="admin-select"
+                aria-label="Select report"
+                value={submittedReport?.public_reference || ''}
+                onChange={(e) => {
+                  const chosen = userReports.find((r) => r.id === e.target.value);
+                  if (chosen) selectReport(chosen);
+                }}
+              >
+                {userReports.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.id} · {r.cat}
+                  </option>
+                ))}
+              </select>
+            )}
+            <select
+              className="admin-select"
+              aria-label="Select fraud category"
+              value={selectedCategory}
+              onChange={(e) => {
+                setSelectedCategory(e.target.value);
+                setSelectedStageIndex(0);
               }}
-              type="button"
             >
-              Investment scam
-            </button>
-            <button
-              className={journeyType === 'sextortion' ? 'active' : ''}
-              onClick={() => {
-                setJourneyType('sextortion');
-                setSelectedStageIndex(1);
-              }}
-              type="button"
-            >
-              Online blackmail
-            </button>
+              {CATEGORY_OPTIONS.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
           </div>
         }
       />
@@ -103,15 +150,17 @@ export default function JourneyPage() {
       {/* Main Journey Timeline Panel */}
       <section className="journey-panel">
         <div className="journey-title">
-          <span className="tag cyan">
-            {journeyType === 'investment' ? 'Investment Scam' : 'Sextortion / Online Blackmail'}
-          </span>
+          <span className="tag cyan">{selectedCategory}</span>
           <h2>
-            {journeyType === 'investment'
-              ? 'From first contact to blocked withdrawal'
-              : 'From unexpected contact to repeated threats'}
+            {selectedCategory.toLowerCase().includes('blackmail')
+              ? 'From unexpected contact to repeated threats'
+              : `Typical progression for ${selectedCategory}`}
           </h2>
-          <p>Based on fictional sample reports with similar stages</p>
+          <p>
+            {activeRef
+              ? `Showing stage intelligence for ${activeRef}`
+              : 'Based on sample reports with similar stages'}
+          </p>
         </div>
 
         <div className="timeline">

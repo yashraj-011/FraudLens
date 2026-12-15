@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import PageHeader from '../components/common/PageHeader';
 import DemoNotice from '../components/common/DemoNotice';
 import Icon from '../components/common/Icon';
+import { statsApi } from '../services/api';
 
 function PanelHead({ title, subtitle, action }) {
   return (
@@ -20,14 +21,34 @@ function PanelHead({ title, subtitle, action }) {
   );
 }
 
-function LineChart() {
-  const points = [[0, 160], [124, 132], [248, 105], [372, 78], [496, 66], [620, 36]];
+function LineChart({ trendData }) {
+  const data =
+    trendData && trendData.length > 0
+      ? trendData
+      : [
+          { month: 'Oct', volume: 0 },
+          { month: 'Nov', volume: 0 },
+          { month: 'Dec', volume: 0 },
+          { month: 'Jan', volume: 0 },
+          { month: 'Feb', volume: 0 },
+          { month: 'Mar', volume: 0 },
+        ];
+
+  const maxVol = Math.max(...data.map((d) => d.volume), 10);
+  const stepX = data.length > 1 ? 620 / (data.length - 1) : 620;
+  const points = data.map((d, i) => [
+    Math.round(i * stepX),
+    Math.round(190 - (d.volume / maxVol) * 165),
+  ]);
+  const lineD = points.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x} ${y}`).join(' ');
+  const areaD = `${lineD} V210 H0 Z`;
+
   return (
     <div className="line-chart">
       <div className="y-labels">
-        <span>300</span>
-        <span>200</span>
-        <span>100</span>
+        <span>{maxVol}</span>
+        <span>{Math.round(maxVol * 0.66)}</span>
+        <span>{Math.round(maxVol * 0.33)}</span>
         <span>0</span>
       </div>
       <svg viewBox="0 0 620 210" preserveAspectRatio="none">
@@ -38,49 +59,40 @@ function LineChart() {
           </linearGradient>
         </defs>
         <path className="grid-lines" d="M0 10H620M0 70H620M0 130H620M0 190H620" />
-        <path
-          className="area"
-          d="M0 160 C60 145 85 150 124 132 S210 82 248 105 S330 120 372 78 S450 54 496 66 S570 25 620 36 V210H0Z"
-          fill="url(#area-trends)"
-        />
-        <path
-          className="line"
-          d="M0 160 C60 145 85 150 124 132 S210 82 248 105 S330 120 372 78 S450 54 496 66 S570 25 620 36"
-        />
+        <path className="area" d={areaD} fill="url(#area-trends)" />
+        <path className="line" d={lineD} />
         <g>
-          {points.map(([x, y]) => (
-            <circle key={x} cx={x} cy={y} r="4" />
+          {points.map(([x, y], idx) => (
+            <circle key={idx} cx={x} cy={y} r="4" />
           ))}
         </g>
       </svg>
       <div className="x-labels">
-        {['Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar'].map((m) => (
-          <span key={m}>{m}</span>
+        {data.map((d) => (
+          <span key={d.month}>{d.month}</span>
         ))}
       </div>
     </div>
   );
 }
 
-function Bars() {
-  const barsData = [
-    ['Urgent payment request', 86],
-    ['Unknown messaging contact', 74],
-    ['Suspicious external link', 62],
-    ['Blocked withdrawal', 53],
-    ['Impersonation', 41],
-  ];
+function Bars({ methods }) {
+  const list =
+    methods && methods.length > 0
+      ? methods.map((m) => [m.method, m.frequency])
+      : [['No stage data yet', 0]];
+  const maxVal = Math.max(...list.map(([, v]) => v), 1);
 
   return (
     <div className="bars">
-      {barsData.map(([label, value]) => (
+      {list.map(([label, value]) => (
         <div className="bar-row" key={label}>
           <div>
             <span>{label}</span>
             <b>{value}</b>
           </div>
           <i>
-            <em style={{ width: `${value}%` }} />
+            <em style={{ width: `${Math.round((value / maxVal) * 100)}%` }} />
           </i>
         </div>
       ))}
@@ -90,13 +102,35 @@ function Bars() {
 
 export default function TrendsPage() {
   const [range, setRange] = useState('Last 6 months');
+  const [trends, setTrends] = useState(null);
+  const [overview, setOverview] = useState(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    Promise.allSettled([statsApi.getTrends(), statsApi.getOverview()]).then(([tRes, oRes]) => {
+      if (!isMounted) return;
+      if (tRes.status === 'fulfilled' && tRes.value?.data?.success) {
+        setTrends(tRes.value.data.data);
+      }
+      if (oRes.status === 'fulfilled' && oRes.value?.data?.success) {
+        setOverview(oRes.value.data.data);
+      }
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const categoryBars = trends?.category_bars || [];
+  const platforms = trends?.platforms || [];
+  const outcomes = trends?.outcomes || [];
 
   return (
     <>
       <PageHeader
-        eyebrow="Sample analytics"
+        eyebrow="Live analytics"
         title="Fraud trends & analytics"
-        description="Explore patterns in demonstration records—not all fraud occurring in India."
+        description="Explore patterns across reported incidents."
         actions={
           <select
             className="header-select"
@@ -117,27 +151,20 @@ export default function TrendsPage() {
         <section className="panel">
           <PanelHead
             title="Reports by fraud category"
-            subtitle="Fictional distribution"
+            subtitle="Live distribution from reported incidents"
             action={range}
           />
           <div className="category-bars">
-            {[
-              ['Payment / UPI', 284, 100],
-              ['Investment scams', 221, 78],
-              ['Phishing links', 186, 65],
-              ['Online shopping', 143, 50],
-              ['Job scams', 112, 39],
-              ['Online blackmail', 76, 27],
-            ].map(([l, n, w], i) => (
-              <div key={l}>
+            {categoryBars.map((item, i) => (
+              <div key={item.category}>
                 <span>
                   <i>{i + 1}</i>
-                  {l}
+                  {item.category}
                 </span>
                 <em>
-                  <b style={{ width: `${w}%` }} />
+                  <b style={{ width: `${item.width}%` }} />
                 </em>
-                <strong>{n}</strong>
+                <strong>{item.count}</strong>
               </div>
             ))}
           </div>
@@ -147,29 +174,21 @@ export default function TrendsPage() {
         <section className="panel">
           <PanelHead
             title="Platform distribution"
-            subtitle="Platform named in sample reports"
+            subtitle="Platforms named in reported incidents"
           />
           <div className="platform-grid">
-            {[
-              ['WhatsApp', '34%'],
-              ['Telegram', '21%'],
-              ['Instagram', '17%'],
-              ['Websites', '16%'],
-              ['Other', '12%'],
-            ].map(([x, n], i) => (
-              <div key={x}>
+            {platforms.map((item, i) => (
+              <div key={item.platform}>
                 <span className={`platform-dot dot-${i}`} />
-                <p>{x}</p>
-                <strong>{n}</strong>
+                <p>{item.platform}</p>
+                <strong>{item.percentage}</strong>
               </div>
             ))}
           </div>
           <div className="stacked-bar">
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
+            {platforms.map((item) => (
+              <i key={item.platform} style={{ width: item.percentage }} />
+            ))}
           </div>
         </section>
       </div>
@@ -178,54 +197,40 @@ export default function TrendsPage() {
       <section className="panel trend-large">
         <PanelHead
           title="Monthly report trends"
-          subtitle="Fictional sample volume by selected categories"
+          subtitle="Reported incident volume over the last 6 months"
           action="All categories"
         />
         <div className="chart-legend">
           <span>
             <i />
-            Financial fraud
-          </span>
-          <span>
-            <i />
-            Social engineering
-          </span>
-          <span>
-            <i />
-            Other incidents
+            Total reported incidents
           </span>
         </div>
-        <LineChart />
+        <LineChart trendData={overview?.monthly_trend} />
       </section>
 
       <div className="analytics-bottom">
         <section className="panel">
           <PanelHead
-            title="Frequently reported stages"
-            subtitle="Occurrences across sample journeys"
+            title="Frequently reported stages & methods"
+            subtitle="Occurrences across reported incidents"
           />
-          <Bars />
+          <Bars methods={overview?.common_methods} />
         </section>
 
         <section className="panel">
           <PanelHead
             title="Common reported outcomes"
-            subtitle="Sample records may include multiple outcomes"
+            subtitle="Based on financial loss and actions taken"
           />
           <div className="outcome-list">
-            {[
-              ['Financial loss reported', '46%'],
-              ['Account secured', '27%'],
-              ['Reported to provider', '22%'],
-              ['Contact stopped', '18%'],
-              ['No payment made', '14%'],
-            ].map(([x, n]) => (
-              <div key={x}>
+            {outcomes.map((item) => (
+              <div key={item.outcome}>
                 <span>
                   <Icon name="check" size={14} />
-                  {x}
+                  {item.outcome}
                 </span>
-                <strong>{n}</strong>
+                <strong>{item.percentage}</strong>
               </div>
             ))}
           </div>
@@ -234,4 +239,3 @@ export default function TrendsPage() {
     </>
   );
 }
-

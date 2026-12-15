@@ -6,6 +6,9 @@ import { optionalAuth, requireAuth, requireAdmin } from '../middleware/authMiddl
 const router = Router();
 
 router.get('/alerts', IncidentController.getAlerts);
+router.get('/check-identifier', optionalAuth, IncidentController.checkIdentifier);
+router.post('/unlock/create-order', optionalAuth, IncidentController.createUnlockOrder);
+router.post('/unlock/verify', optionalAuth, IncidentController.verifyUnlockPayment);
 router.post('/', optionalAuth, reportSubmitLimiter, IncidentController.createIncident);
 router.get('/', optionalAuth, IncidentController.getIncidents);
 router.get('/admin/me', requireAuth, IncidentController.getAdminMe);

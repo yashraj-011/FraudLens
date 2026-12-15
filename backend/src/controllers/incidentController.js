@@ -1,6 +1,8 @@
+import crypto from 'crypto';
 import { IncidentService } from '../services/incidentService.js';
 import { createIncidentSchema, feedbackSchema } from '../validators/incidentValidator.js';
 import { isAdminUser } from '../middleware/authMiddleware.js';
+import { config } from '../config/env.js';
 
 export class IncidentController {
   static async createIncident(req, res, next) {
@@ -106,7 +108,7 @@ export class IncidentController {
         });
       }
 
-      const matchesResult = await IncidentService.findMatches(incident);
+      const matchesResult = await IncidentService.findMatches(incident, callerTokens);
 
       res.json({
         success: true,
@@ -126,8 +128,14 @@ export class IncidentController {
   static async submitFeedback(req, res, next) {
     try {
       const validated = feedbackSchema.parse(req.body);
+      const saved = await IncidentService.recordMatchFeedback(
+        req.params.id,
+        validated,
+        req.user?.id || req.headers['x-session-token']
+      );
       res.json({
         success: true,
+        data: saved,
         message: 'Feedback received. Thank you for contributing to fraud pattern accuracy.',
       });
     } catch (error) {
@@ -236,6 +244,122 @@ export class IncidentController {
       return res.status(404).json({ success: false, error: 'Alert not found' });
     }
     res.json({ success: true, data: removed });
+  }
+
+  static async checkIdentifier(req, res, next) {
+    try {
+      const q = (req.query.q || '').trim();
+      if (!q || q.length < 3) {
+        return res.status(400).json({
+          success: false,
+          error: 'Please enter at least 3 characters (UPI ID, phone number, URL, or handle).',
+        });
+      }
+      const result = await IncidentService.checkIdentifier(q);
+      res.json({ success: true, data: result });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async createUnlockOrder(req, res, next) {
+    try {
+      const { target_reference, target_references } = req.body;
+      const refs = Array.isArray(target_references) && target_references.length > 0
+        ? target_references
+        : target_reference
+        ? [target_reference]
+        : [];
+      if (refs.length === 0) {
+        return res.status(400).json({ success: false, error: 'target_reference is required.' });
+      }
+      const isBundle = refs.length > 1;
+      const amount = isBundle ? 9900 : 4900; // ₹99 bundle or ₹49 single
+      const currency = 'INR';
+
+      if (config.razorpayKeyId && config.razorpayKeySecret) {
+        const auth = Buffer.from(`${config.razorpayKeyId}:${config.razorpayKeySecret}`).toString('base64');
+        const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Basic ${auth}`,
+          },
+          body: JSON.stringify({
+            amount,
+            currency,
+            receipt: `unlock_${target_reference}_${Date.now()}`.slice(0, 40),
+          }),
+        });
+        const order = await rzpRes.json();
+        if (!rzpRes.ok) {
+          return res.status(502).json({ success: false, error: order?.error?.description || 'Razorpay order failed.' });
+        }
+        return res.json({
+          success: true,
+          data: {
+            mode: 'razorpay',
+            orderId: order.id,
+            amount: order.amount,
+            currency: order.currency,
+            keyId: config.razorpayKeyId,
+            target_reference,
+          },
+        });
+      }
+
+      return res.json({
+        success: true,
+        data: {
+          mode: 'demo',
+          orderId: `order_demo_${Date.now()}`,
+          amount,
+          currency,
+          keyId: null,
+          target_reference,
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async verifyUnlockPayment(req, res, next) {
+    try {
+      const { target_reference, target_references, razorpay_order_id, razorpay_payment_id, razorpay_signature, mode } = req.body;
+      const refs = Array.isArray(target_references) && target_references.length > 0
+        ? target_references
+        : target_reference
+        ? [target_reference]
+        : [];
+      if (refs.length === 0) {
+        return res.status(400).json({ success: false, error: 'target_reference is required.' });
+      }
+
+      if (mode === 'razorpay' && config.razorpayKeySecret) {
+        const expected = crypto
+          .createHmac('sha256', config.razorpayKeySecret)
+          .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+          .digest('hex');
+        if (expected !== razorpay_signature) {
+          return res.status(400).json({ success: false, error: 'Invalid payment signature.' });
+        }
+      }
+
+      const callerTokens = [req.user?.id, req.headers['x-session-token']].filter(Boolean);
+      IncidentService.unlockReport(callerTokens, refs, {
+        razorpay_order_id,
+        razorpay_payment_id,
+        amount: refs.length > 1 ? 9900 : 4900,
+      });
+
+      return res.json({
+        success: true,
+        data: { unlocked: true, target_references: refs },
+      });
+    } catch (error) {
+      next(error);
+    }
   }
 }
 

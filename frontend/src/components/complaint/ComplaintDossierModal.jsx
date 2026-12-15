@@ -3,6 +3,89 @@ import Icon from '../common/Icon';
 import Button from '../common/Button';
 import { useAuth } from '../../context/AuthContext';
 
+// ─── Dynamic Legal Profile by Fraud Category (Indian Cyber Law) ────
+function getLegalProfile(category, hasFinancialLoss, suspectUpi) {
+  const cat = (category || '').toLowerCase();
+
+  let provisions;
+  let bannerSections;
+
+  if (cat.includes('blackmail') || cat.includes('extortion')) {
+    bannerSections = 'Sections 308 & 351 of the Bharatiya Nyaya Sanhita (BNS) 2023, and Sections 66D / 66E / 67 of the Information Technology Act 2000';
+    provisions = [
+      { title: 'Section 308, Bharatiya Nyaya Sanhita, 2023 (Sec 384 IPC)', detail: 'Extortion by putting any person in fear of injury or reputational harm to induce delivery of money or property.' },
+      { title: 'Section 351, Bharatiya Nyaya Sanhita, 2023 (Sec 506 IPC)', detail: 'Criminal intimidation through threats of harm or publication of private content.' },
+      { title: 'Section 66E, Information Technology Act, 2000', detail: 'Violation of privacy by capturing, publishing, or transmitting private images without consent (where applicable).' },
+      { title: 'Section 67 / 67A, Information Technology Act, 2000', detail: 'Publishing or transmitting obscene or sexually explicit material in electronic form (where applicable).' },
+      { title: 'Section 66D, Information Technology Act, 2000', detail: 'Cheating by personation using a computer resource or communication device.' },
+    ];
+  } else if (cat.includes('phishing')) {
+    bannerSections = 'Sections 66, 66C, and 66D of the Information Technology Act 2000, and Section 318(4) of the Bharatiya Nyaya Sanhita (BNS) 2023';
+    provisions = [
+      { title: 'Section 66C, Information Technology Act, 2000', detail: 'Identity theft and fraudulent/dishonest use of electronic signature, password, OTP, or unique identification feature.' },
+      { title: 'Section 66D, Information Technology Act, 2000', detail: 'Cheating by personation using a computer resource (fake bank/service portals or spoofed messages).' },
+      { title: 'Section 66, Information Technology Act, 2000', detail: 'Computer-related offences involving unauthorized access or credential harvesting.' },
+      { title: 'Section 318(4), Bharatiya Nyaya Sanhita, 2023 (Sec 420 IPC)', detail: 'Cheating and dishonestly inducing delivery of property or funds.' },
+    ];
+  } else if (cat.includes('identity')) {
+    bannerSections = 'Sections 66C and 66D of the Information Technology Act 2000, and Sections 319(2) & 336(3) of the Bharatiya Nyaya Sanhita (BNS) 2023';
+    provisions = [
+      { title: 'Section 66C, Information Technology Act, 2000', detail: 'Fraudulent or dishonest use of another person’s electronic signature, password, Aadhaar/PAN, or unique identification feature.' },
+      { title: 'Section 66D, Information Technology Act, 2000', detail: 'Cheating by personation by means of any communication device or computer resource.' },
+      { title: 'Section 319(2), Bharatiya Nyaya Sanhita, 2023 (Sec 419 IPC)', detail: 'Punishment for cheating by personation.' },
+      { title: 'Section 336(3), Bharatiya Nyaya Sanhita, 2023 (Sec 468 IPC)', detail: 'Forgery for the purpose of cheating using forged digital/identity records.' },
+    ];
+  } else {
+    bannerSections = 'Sections 66C and 66D of the Information Technology Act 2000, and Section 318(4) of the Bharatiya Nyaya Sanhita (BNS) 2023';
+    provisions = [
+      { title: 'Section 66D, Information Technology Act, 2000', detail: 'Cheating by personation by using a computer resource (cognizable offence, imprisonment up to 3 years and fine).' },
+      { title: 'Section 66C, Information Technology Act, 2000', detail: 'Identity theft and fraudulent use of digital credentials, payment handles, or unique identification features.' },
+      { title: 'Section 318(4), Bharatiya Nyaya Sanhita, 2023 (Sec 420 IPC)', detail: 'Cheating and dishonestly inducing delivery of property or financial transfers.' },
+      { title: 'Section 319(2), Bharatiya Nyaya Sanhita, 2023 (Sec 419 IPC)', detail: 'Cheating by personation through fake profiles, websites, or impersonated representatives.' },
+    ];
+  }
+
+  const prayers = hasFinancialLoss
+    ? [
+        {
+          label: 'URGENT LIEN MARKING',
+          text: `Issue an immediate directive to the beneficiary bank to place a DEBIT FREEZE / LIEN on the funds in the suspect beneficiary account${suspectUpi ? ` (${suspectUpi})` : ''} under Section 102 CrPC / Section 107 BNSS.`,
+        },
+        {
+          label: '1930 CITIZEN FINANCIAL FRAUD REPORTING SYSTEM',
+          text: 'Transmit this incident dossier to the CFCFRMS nodal banking network to trace and freeze subsequent mule hops.',
+        },
+        {
+          label: 'FIR REGISTRATION',
+          text: 'Register a formal First Information Report (FIR) under the aforementioned sections of the Information Technology Act, 2000 and BNS, 2023.',
+        },
+        {
+          label: 'ACKNOWLEDGEMENT',
+          text: 'Issue an official Acknowledgement Number and copy of the General Diary (GD) entry to the complainant.',
+        },
+      ]
+    : [
+        {
+          label: 'DIGITAL EVIDENCE & LOG PRESERVATION',
+          text: 'Issue a notice under Section 91 CrPC / Section 94 BNSS to the concerned platform/telecom provider to preserve suspect account logs, IP records, and communication metadata.',
+        },
+        {
+          label: 'NATIONAL CYBERCRIME PORTAL',
+          text: 'Record this attempted fraud / harassment on cybercrime.gov.in to flag the suspect handles and prevent further victimization.',
+        },
+        {
+          label: 'FIR / NCR REGISTRATION',
+          text: 'Register a formal FIR or Non-Cognizable Report (NCR) under the applicable sections of the Information Technology Act, 2000 and BNS, 2023.',
+        },
+        {
+          label: 'ACKNOWLEDGEMENT',
+          text: 'Issue an official Acknowledgement Number and copy of the General Diary (GD) entry to the complainant.',
+        },
+      ];
+
+  return { bannerSections, provisions, prayers };
+}
+
 export default function ComplaintDossierModal({ incident, isOpen, onClose }) {
   const { user, profileName, profileEmail, isAuthenticated } = useAuth();
   const storageKey = `fraudlens_dossier_profile_${user?.id || 'guest'}`;
@@ -97,6 +180,9 @@ export default function ComplaintDossierModal({ incident, isOpen, onClose }) {
 
   const disp = (val, fallback = '[Not provided]') => (val && val.trim() ? val : fallback);
 
+  const hasFinancialLoss = Boolean(incident.loss_range && incident.loss_range !== 'None' && !incident.loss_range.toLowerCase().includes('no financial'));
+  const legalProfile = getLegalProfile(category, hasFinancialLoss, suspectUpi);
+
   // Build plain text for cybercrime.gov.in portal paste
   const generateDossierText = () => {
     return `================================================================================
@@ -144,18 +230,13 @@ ${narrative}
 Actions Already Taken:
 ${actions}
 
-5. RELEVANT STATUTORY PROVISIONS FOR POLICE FIR
+5. RELEVANT STATUTORY PROVISIONS FOR POLICE FIR (${category.toUpperCase()})
 --------------------------------------------------------------------------------
-- Section 66C, Information Technology Act, 2000 (Identity Theft)
-- Section 66D, Information Technology Act, 2000 (Cheating by personation using computer resource)
-- Section 318(4) Bharatiya Nyaya Sanhita, 2023 / Section 420 IPC (Cheating & Dishonesty)
-- Section 308 Bharatiya Nyaya Sanhita, 2023 / Section 384 IPC (Extortion, where applicable)
+${legalProfile.provisions.map((p) => `- ${p.title}: ${p.detail}`).join('\n')}
 
 6. FORMAL PRAYER FOR RELIEF
 --------------------------------------------------------------------------------
-1. Direct the beneficiary bank to immediately mark a LIEN / FREEZE on the suspect account${suspectUpi ? ` (${suspectUpi})` : ''} under Section 102 CrPC / Section 107 BNSS.
-2. Transmit immediate freeze alert through the 1930 / CFCFRMS banking nodal network.
-3. Register formal FIR / Regular Enquiry against the suspect numbers/handles and issue official Acknowledgement Number.
+${legalProfile.prayers.map((p, idx) => `${idx + 1}. ${p.label}: ${p.text}`).join('\n')}
 
 I hereby affirm that the facts stated above are true to the best of my knowledge and belief.
 
@@ -451,9 +532,10 @@ Place: ${complainantCity || '_______________________'}
 
             <div className="dossier-notice-box">
               <strong>STATUTORY CAUTION & ACTION DIRECTIVE:</strong> This document contains verified digital evidence,
-              transaction references, and modus operandi classification for lodging an FIR under Sections 66C and 66D of the Information
-              Technology Act 2000, and Section 318(4) of the Bharatiya Nyaya Sanhita (BNS) 2023. An immediate lien/debit-freeze on the
-              beneficiary accounts is requested in accordance with Section 102 CrPC / Section 107 BNSS.
+              transaction references, and modus operandi classification for lodging an FIR under {legalProfile.bannerSections}.
+              {hasFinancialLoss
+                ? ' An immediate lien/debit-freeze on the beneficiary accounts is requested in accordance with Section 102 CrPC / Section 107 BNSS.'
+                : ' Preservation of digital logs and suspect account records is requested in accordance with Section 91 CrPC / Section 94 BNSS.'}
             </div>
 
             {/* Section 1: Complainant Details */}
@@ -618,21 +700,14 @@ Place: ${complainantCity || '_______________________'}
             <div className="dossier-section">
               <div className="dossier-section-header">
                 <span>SECTION 6</span>
-                <h4>RELEVANT STATUTORY PROVISIONS (INDIAN PENAL LAW)</h4>
+                <h4>RELEVANT STATUTORY PROVISIONS ({category.toUpperCase()})</h4>
               </div>
               <ul className="legal-provisions">
-                <li>
-                  <strong>Section 66C, Information Technology Act, 2000:</strong> Identity theft and fraudulent use of digital electronic signature, password, or unique identification feature.
-                </li>
-                <li>
-                  <strong>Section 66D, Information Technology Act, 2000:</strong> Cheating by personation by using computer resource (cognizable offence, imprisonment up to 3 years and fine).
-                </li>
-                <li>
-                  <strong>Section 318(4), Bharatiya Nyaya Sanhita, 2023 (Sec 420 IPC):</strong> Cheating and dishonestly inducing delivery of property.
-                </li>
-                <li>
-                  <strong>Section 308, Bharatiya Nyaya Sanhita, 2023 (Sec 384 IPC):</strong> Extortion by putting person in fear of injury/reputation damage (where applicable).
-                </li>
+                {legalProfile.provisions.map((prov) => (
+                  <li key={prov.title}>
+                    <strong>{prov.title}:</strong> {prov.detail}
+                  </li>
+                ))}
               </ul>
             </div>
 
@@ -640,21 +715,14 @@ Place: ${complainantCity || '_______________________'}
             <div className="dossier-section">
               <div className="dossier-section-header">
                 <span>SECTION 7</span>
-                <h4>PRAYER TO POLICE AUTHORITIES & BANK NODAL GRIEVANCE OFFICER</h4>
+                <h4>PRAYER TO POLICE AUTHORITIES{hasFinancialLoss ? ' & BANK NODAL GRIEVANCE OFFICER' : ''}</h4>
               </div>
               <ol className="prayer-list">
-                <li>
-                  <strong>URGENT LIEN MARKING:</strong> Issue an immediate directive to the beneficiary bank to place an immediate <strong>DEBIT FREEZE / LIEN</strong> on the funds in the suspect beneficiary account{suspectUpi ? <> (<code>{suspectUpi}</code>)</> : ''} under Section 102 CrPC / Section 107 BNSS.
-                </li>
-                <li>
-                  <strong>1930 CITIZEN FINANCIAL FRAUD REPORTING SYSTEM:</strong> Transmit this incident dossier to the CFCFRMS nodal banking network to freeze subsequent mule hops.
-                </li>
-                <li>
-                  <strong>FIR REGISTRATION:</strong> Register a formal First Information Report (FIR) under the aforementioned sections of the Information Technology Act and BNS/IPC.
-                </li>
-                <li>
-                  <strong>ACKNOWLEDGEMENT:</strong> Issue an official Acknowledgment Number and copy of General Diary (GD) entry to the complainant.
-                </li>
+                {legalProfile.prayers.map((prayer) => (
+                  <li key={prayer.label}>
+                    <strong>{prayer.label}:</strong> {prayer.text}
+                  </li>
+                ))}
               </ol>
             </div>
 

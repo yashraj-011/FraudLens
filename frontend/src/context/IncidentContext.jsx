@@ -26,7 +26,7 @@ export function IncidentProvider({ children }) {
   const [userReports, setUserReports] = useState(() => loadReportsForUser(userId));
 
   const [activeCategory, setActiveCategory] = useState('Investment Scam');
-  const [profileName, setProfileName] = useState(() => localStorage.getItem('fraudlens_profile_name') || 'Arjun K.');
+  const [profileName, setProfileName] = useState(() => localStorage.getItem('fraudlens_profile_name') || 'User');
 
   // Reload isolated reports whenever the authenticated user changes
   useEffect(() => {
