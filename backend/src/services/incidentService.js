@@ -36,6 +36,34 @@ if (isLiveSupabase && supabase) {
         const dbRefs = new Set(data.map(d => d.public_reference));
         localIncidents = [...data, ...localIncidents.filter(l => !dbRefs.has(l.public_reference))];
       }
+
+      // Hydrate audit_logs, surge_alerts, and unlocked_reports if tables exist
+      const [audRes, alertRes, unlockRes] = await Promise.allSettled([
+        supabase.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(200),
+        supabase.from('surge_alerts').select('*').eq('active', true).order('created_at', { ascending: false }),
+        supabase.from('unlocked_reports').select('user_token, target_reference'),
+      ]);
+      if (audRes.status === 'fulfilled' && !audRes.value.error && audRes.value.data?.length) {
+        IncidentService.auditLogs = audRes.value.data.map(a => ({
+          id: a.id,
+          actor: a.actor,
+          action: a.action,
+          targetRef: a.target_ref,
+          details: a.details,
+          timestamp: a.created_at,
+        }));
+      }
+      if (alertRes.status === 'fulfilled' && !alertRes.value.error && alertRes.value.data?.length) {
+        IncidentService.surgeAlerts = alertRes.value.data;
+      }
+      if (unlockRes.status === 'fulfilled' && !unlockRes.value.error && unlockRes.value.data?.length) {
+        for (const row of unlockRes.value.data) {
+          if (!IncidentService.unlockedReports.has(row.user_token)) {
+            IncidentService.unlockedReports.set(row.user_token, new Set());
+          }
+          IncidentService.unlockedReports.get(row.user_token).add(row.target_reference);
+        }
+      }
     } catch (err) {
       console.warn('[Database] Initial Supabase fetch notice:', err.message);
     }
@@ -327,16 +355,31 @@ export class IncidentService {
   ];
 
   static recordAudit(actor, action, targetRef, details = '') {
-    this.auditLogs.unshift({
+    const entry = {
       id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       actor: actor || 'admin',
       action,
       targetRef,
       details,
       timestamp: new Date().toISOString(),
-    });
+    };
+    this.auditLogs.unshift(entry);
     if (this.auditLogs.length > 200) {
       this.auditLogs = this.auditLogs.slice(0, 200);
+    }
+    if (isLiveSupabase && supabase) {
+      supabase
+        .from('audit_logs')
+        .insert([{
+          id: entry.id,
+          actor: entry.actor,
+          action: entry.action,
+          target_ref: entry.targetRef,
+          details: entry.details,
+          created_at: entry.timestamp,
+        }])
+        .then(() => {})
+        .catch(() => {});
     }
   }
 
@@ -457,6 +500,9 @@ export class IncidentService {
       created_at: new Date().toISOString(),
     };
     this.surgeAlerts.unshift(alert);
+    if (isLiveSupabase && supabase) {
+      supabase.from('surge_alerts').insert([alert]).then(() => {}).catch(() => {});
+    }
     this.recordAudit(actorEmail, 'PUBLISH_ALERT', alert.id, alert.title);
     return alert;
   }
@@ -465,6 +511,9 @@ export class IncidentService {
     const idx = this.surgeAlerts.findIndex(a => a.id === alertId);
     if (idx === -1) return null;
     const [removed] = this.surgeAlerts.splice(idx, 1);
+    if (isLiveSupabase && supabase) {
+      supabase.from('surge_alerts').delete().eq('id', removed.id).then(() => {}).catch(() => {});
+    }
     this.recordAudit(actorEmail, 'REMOVE_ALERT', removed.id, removed.title);
     return removed;
   }
