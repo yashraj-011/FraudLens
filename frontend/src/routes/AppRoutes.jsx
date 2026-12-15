@@ -30,7 +30,14 @@ export default function AppRoutes() {
       {/* Workspace App Shell */}
       <Route element={<AppShell />}>
         <Route path="/overview" element={<OverviewPage />} />
-        <Route path="/report" element={<ReportPage />} />
+        <Route
+          path="/report"
+          element={
+            <ProtectedRoute>
+              <ReportPage />
+            </ProtectedRoute>
+          }
+        />
         <Route path="/matches" element={<MatchesPage />} />
         <Route path="/journey" element={<JourneyPage />} />
         <Route path="/patterns" element={<PatternsPage />} />
