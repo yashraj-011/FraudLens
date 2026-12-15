@@ -126,8 +126,14 @@ export function LanguageProvider({ children }) {
     setLangState(code);
     try {
       localStorage.setItem('fraudlens_lang', code);
+      document.cookie = `googtrans=/en/${code}; path=/`;
+      const combo = document.querySelector('.goog-te-combo');
+      if (combo) {
+        combo.value = code;
+        combo.dispatchEvent(new Event('change'));
+      }
     } catch {
-      // Ignore storage errors
+      // Ignore storage/DOM errors
     }
   };
 
