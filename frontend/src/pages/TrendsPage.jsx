@@ -3,6 +3,7 @@ import PageHeader from '../components/common/PageHeader';
 import DemoNotice from '../components/common/DemoNotice';
 import Icon from '../components/common/Icon';
 import { statsApi } from '../services/api';
+import { useLanguage } from '../context/LanguageContext';
 
 function PanelHead({ title, subtitle, action }) {
   return (
@@ -101,6 +102,7 @@ function Bars({ methods }) {
 }
 
 export default function TrendsPage() {
+  const { t } = useLanguage();
   const [range, setRange] = useState('Last 6 months');
   const [trends, setTrends] = useState(null);
   const [overview, setOverview] = useState(null);
@@ -129,8 +131,8 @@ export default function TrendsPage() {
     <>
       <PageHeader
         eyebrow="Live analytics"
-        title="Fraud trends & analytics"
-        description="Explore patterns across reported incidents."
+        title={t('trends.title', 'Fraud trends & analytics')}
+        description={t('trends.desc', 'Explore patterns across reported incidents.')}
         actions={
           <select
             className="header-select"

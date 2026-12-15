@@ -4,6 +4,7 @@ import PageHeader from '../components/common/PageHeader';
 import Icon from '../components/common/Icon';
 import { knowledgeApi } from '../services/api';
 import { useIncidents } from '../context/IncidentContext';
+import { useLanguage } from '../context/LanguageContext';
 
 const CATEGORY_OPTIONS = [
   'Investment Scam',
@@ -44,6 +45,7 @@ export default function JourneyPage() {
   const location = useLocation();
   const inspectedIncident = location.state?.incident || null;
   const { submittedReport, userReports, selectReport } = useIncidents();
+  const { t } = useLanguage();
   const activeIncident = inspectedIncident || submittedReport;
   const activeRef = activeIncident?.public_reference || activeIncident?.id;
   const activeCat = activeIncident?.fraud_category || activeIncident?.category || 'Investment Scam';
@@ -96,11 +98,11 @@ export default function JourneyPage() {
     <>
       <PageHeader
         eyebrow="Signature analysis"
-        title="Fraud journey mapping"
+        title={t('journey.title', 'Fraud journey mapping')}
         description={
           activeRef
             ? `Mapped for ${activeRef} (${activeCat})`
-            : 'Explore how reported incidents unfold, stage by stage.'
+            : t('journey.desc', 'Explore how reported incidents unfold, stage by stage.')
         }
         actions={
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>

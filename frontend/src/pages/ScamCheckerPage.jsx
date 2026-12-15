@@ -4,6 +4,7 @@ import PageHeader from '../components/common/PageHeader';
 import Button from '../components/common/Button';
 import Icon from '../components/common/Icon';
 import { incidentApi } from '../services/api';
+import { useLanguage } from '../context/LanguageContext';
 
 const EXAMPLES = [
   'WhatsApp',
@@ -14,6 +15,7 @@ const EXAMPLES = [
 
 export default function ScamCheckerPage() {
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -76,8 +78,8 @@ export default function ScamCheckerPage() {
     <>
       <PageHeader
         eyebrow="Pre-transaction verification"
-        title="Scam Checker"
-        description="Check a suspect UPI ID, phone number, website URL, or social handle against reported fraud incidents."
+        title={t('checker.title', 'Scam Checker')}
+        description={t('checker.desc', 'Check a suspect UPI ID, phone number, website URL, or social handle against reported fraud incidents.')}
         actions={
           <Button variant="secondary" onClick={() => navigate('/report')} icon="plus">
             Report an incident
@@ -96,7 +98,7 @@ export default function ScamCheckerPage() {
             style={{ flex: 1, minWidth: 240, height: 42 }}
           />
           <Button type="submit" variant="primary" disabled={loading}>
-            {loading ? 'Checking…' : 'Check identifier'}
+            {loading ? 'Checking…' : t('checker.btn', 'Check identifier')}
           </Button>
         </form>
 

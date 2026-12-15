@@ -4,6 +4,7 @@ import PageHeader from '../components/common/PageHeader';
 import Button from '../components/common/Button';
 import Icon from '../components/common/Icon';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { incidentApi } from '../services/api';
 
 // ─── Toast helper ────────────────────────────────────────────────
@@ -129,6 +130,7 @@ const SEVERITY_OPTS = ['high', 'medium', 'low'];
 export default function AdminPage() {
   const navigate = useNavigate();
   const { isAdmin, loading: authLoading, profileName } = useAuth();
+  const { t } = useLanguage();
 
   // ── Tab state
   const [activeTab, setActiveTab] = useState(0);
@@ -349,8 +351,8 @@ export default function AdminPage() {
 
       <PageHeader
         eyebrow="Moderation workspace"
-        title="Admin Console"
-        description="Moderate reports, publish surge alerts, and review audit history."
+        title={t('admin.title', 'Admin Console')}
+        description={t('admin.desc', 'Moderate reports, publish surge alerts, and review audit history.')}
         actions={
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <span className="admin-badge"><Icon name="shield" /> Moderator view</span>

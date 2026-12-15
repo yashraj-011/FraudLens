@@ -6,6 +6,7 @@ import Button from '../components/common/Button';
 import Icon from '../components/common/Icon';
 import ComplaintDossierModal from '../components/complaint/ComplaintDossierModal';
 import { useIncidents } from '../context/IncidentContext';
+import { useLanguage } from '../context/LanguageContext';
 import { incidentApi } from '../services/api';
 
 const defaultIncidents = [
@@ -41,6 +42,7 @@ const defaultIncidents = [
 export default function MatchesPage() {
   const navigate = useNavigate();
   const { submittedReport, activeMatches, userReports, selectReport } = useIncidents();
+  const { t } = useLanguage();
 
   const [incidentsList, setIncidentsList] = useState(defaultIncidents);
   const [searchQuery, setSearchQuery] = useState('');
@@ -178,8 +180,8 @@ export default function MatchesPage() {
     <>
       <PageHeader
         eyebrow="Attribute-based analysis"
-        title="Similar incidents"
-        description="Compare your reported journey with privacy-screened examples."
+        title={t('matches.title', 'Similar incidents')}
+        description={t('matches.desc', 'Compare your reported journey with privacy-screened examples.')}
         actions={
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
             {userReports.length > 0 && (
