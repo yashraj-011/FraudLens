@@ -4,17 +4,18 @@ import Brand from '../components/common/Brand';
 import Icon from '../components/common/Icon';
 import { useAuth } from '../context/AuthContext';
 import { useIncidents } from '../context/IncidentContext';
+import { useLanguage } from '../context/LanguageContext';
 
 const navItems = [
-  { path: '/overview', label: 'Overview', icon: 'grid' },
-  { path: '/report', label: 'Report an Incident', icon: 'plus' },
-  { path: '/patterns', label: 'Explore Fraud Patterns', icon: 'nodes' },
-  { path: '/matches', label: 'Similar Incidents', icon: 'match', dynamicBadge: true },
-  { path: '/checker', label: 'Scam Checker', icon: 'search' },
-  { path: '/trends', label: 'Fraud Trends', icon: 'chart' },
-  { path: '/safety', label: 'Safety Center', icon: 'life' },
-  { path: '/reports', label: 'My Reports', icon: 'file' },
-  { path: '/settings', label: 'Settings', icon: 'settings' },
+  { path: '/overview', label: 'Overview', key: 'nav.overview', icon: 'grid' },
+  { path: '/report', label: 'Report an Incident', key: 'nav.report', icon: 'plus' },
+  { path: '/patterns', label: 'Explore Fraud Patterns', key: 'nav.patterns', icon: 'nodes' },
+  { path: '/matches', label: 'Similar Incidents', key: 'nav.matches', icon: 'match', dynamicBadge: true },
+  { path: '/checker', label: 'Scam Checker', key: 'nav.checker', icon: 'search' },
+  { path: '/trends', label: 'Fraud Trends', key: 'nav.trends', icon: 'chart' },
+  { path: '/safety', label: 'Safety Center', key: 'nav.safety', icon: 'life' },
+  { path: '/reports', label: 'My Reports', key: 'nav.reports', icon: 'file' },
+  { path: '/settings', label: 'Settings', key: 'nav.settings', icon: 'settings' },
 ];
 
 export default function AppShell() {
@@ -22,6 +23,7 @@ export default function AppShell() {
   const [searchQuery, setSearchQuery] = useState('');
   const { isAuthenticated, isAdmin, profileName: authName, profileEmail, signOut } = useAuth();
   const { profileName: fallbackName, activeMatches, submittedReport } = useIncidents();
+  const { lang, setLang, t, languages } = useLanguage();
   const navigate = useNavigate();
 
   const matchesBadgeCount = activeMatches?.matches?.length || submittedReport?.matches_count || 0;
@@ -70,7 +72,7 @@ export default function AppShell() {
               onClick={() => setDrawerOpen(false)}
             >
               <Icon name={item.icon} />
-              <span>{item.label}</span>
+              <span>{t(item.key, item.label)}</span>
               {item.dynamicBadge && matchesBadgeCount > 0 && <b>{matchesBadgeCount}</b>}
             </NavLink>
           ))}
@@ -86,7 +88,7 @@ export default function AppShell() {
               onClick={() => setDrawerOpen(false)}
             >
               <Icon name={item.icon} />
-              <span>{item.label}</span>
+              <span>{t(item.key, item.label)}</span>
             </NavLink>
           ))}
           {isAdmin && (
@@ -134,6 +136,28 @@ export default function AppShell() {
           </div>
 
           <div className="top-actions">
+            <select
+              aria-label="Select language"
+              value={lang}
+              onChange={(e) => setLang(e.target.value)}
+              style={{
+                height: 36,
+                padding: '0 8px',
+                borderRadius: 8,
+                border: '1px solid var(--border)',
+                background: '#fff',
+                fontSize: 12,
+                fontWeight: 600,
+                color: 'var(--ink)',
+                cursor: 'pointer',
+              }}
+            >
+              {languages.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.short} · {l.label}
+                </option>
+              ))}
+            </select>
             <button className="icon-btn" aria-label="Notifications">
               <Icon name="bell" />
               <i />

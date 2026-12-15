@@ -6,6 +6,7 @@ import Button from '../components/common/Button';
 import Icon from '../components/common/Icon';
 import { useIncidents } from '../context/IncidentContext';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { statsApi, incidentApi } from '../services/api';
 
 function PanelHead({ title, subtitle, action, onAction }) {
@@ -147,6 +148,7 @@ function Bars({ methods }) {
 export default function OverviewPage() {
   const navigate = useNavigate();
   const { profileName, isAuthenticated } = useAuth();
+  const { t } = useLanguage();
   const [stats, setStats] = useState(null);
   const [alerts, setAlerts] = useState([]);
 
@@ -186,11 +188,11 @@ export default function OverviewPage() {
     <>
       <PageHeader
         eyebrow={`Good morning, ${firstName}`}
-        title="Fraud intelligence overview"
-        description="Monitor user-reported patterns and identify recurring warning signs."
+        title={t('overview.title', 'Fraud intelligence overview')}
+        description={t('overview.desc', 'Monitor user-reported patterns and identify recurring warning signs.')}
         actions={
           <Button onClick={() => navigate('/report')} icon="plus">
-            Report an incident
+            {t('overview.cta', 'Report an incident')}
           </Button>
         }
       />
@@ -230,10 +232,10 @@ export default function OverviewPage() {
       {/* KPI Cards */}
       <div className="stat-grid">
         {[
-          ['Total reported incidents', totalReported, '+12.4%', 'file'],
-          ['Financial fraud reports', financialFraud, '54.8% of sample', 'wallet'],
-          ['Similar patterns identified', similarPatterns, '5 emerging', 'nodes'],
-          ['Reports this month', reportsThisMonth, '+8.2%', 'chart'],
+          [t('overview.kpi.total', 'Total reported incidents'), totalReported, '+12.4%', 'file'],
+          [t('overview.kpi.financial', 'Financial fraud reports'), financialFraud, '54.8% of sample', 'wallet'],
+          [t('overview.kpi.patterns', 'Similar patterns identified'), similarPatterns, '5 emerging', 'nodes'],
+          [t('overview.kpi.month', 'Reports this month'), reportsThisMonth, '+8.2%', 'chart'],
         ].map(([label, value, delta, icon]) => (
           <div className="stat-card" key={label}>
             <div className="stat-top">
