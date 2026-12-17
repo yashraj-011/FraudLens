@@ -8,5 +8,7 @@ router.get('/tracks', SensitizationController.getTracks);
 router.get('/lessons/:id', SensitizationController.getLesson);
 router.get('/progress', optionalAuth, SensitizationController.getProgress);
 router.post('/progress', optionalAuth, SensitizationController.saveProgress);
+router.get('/checklist', optionalAuth, SensitizationController.getChecklist);
+router.post('/checklist', optionalAuth, SensitizationController.saveChecklistItem);
 
 export default router;

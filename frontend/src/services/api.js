@@ -68,10 +68,12 @@ export const knowledgeApi = {
 };
 
 export const sensitizationApi = {
-  getTracks: () => api.get('/sensitization/tracks'),
-  getLesson: (id) => api.get(`/sensitization/lessons/${id}`),
+  getTracks: (lang = 'en') => api.get('/sensitization/tracks', { params: { lang } }),
+  getLesson: (id, lang = 'en') => api.get(`/sensitization/lessons/${id}`, { params: { lang } }),
   getProgress: () => api.get('/sensitization/progress'),
   saveProgress: (lesson_id, score) => api.post('/sensitization/progress', { lesson_id, score }),
+  getChecklist: () => api.get('/sensitization/checklist'),
+  saveChecklistItem: (item_id, checked) => api.post('/sensitization/checklist', { item_id, checked }),
 };
 
 export default api;

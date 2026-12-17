@@ -2,12 +2,12 @@ import { SensitizationService } from '../services/sensitizationService.js';
 
 export class SensitizationController {
   static getTracks(req, res) {
-    const data = SensitizationService.getTracksAndLessons();
+    const data = SensitizationService.getTracksAndLessons(req.query.lang);
     res.json({ success: true, data });
   }
 
   static getLesson(req, res) {
-    const lesson = SensitizationService.getLessonById(req.params.id);
+    const lesson = SensitizationService.getLessonById(req.params.id, req.query.lang);
     if (!lesson) {
       return res.status(404).json({ success: false, error: 'Lesson not found' });
     }
@@ -30,8 +30,39 @@ export class SensitizationController {
       if (!lesson_id) {
         return res.status(400).json({ success: false, error: 'lesson_id is required' });
       }
+      if (!SensitizationService.getLessonById(lesson_id)) {
+        return res.status(404).json({ success: false, error: 'Lesson not found' });
+      }
+      const safeScore = Math.min(100, Math.max(0, Math.round(Number(score) || 0)));
       const userId = req.user?.id || req.headers['x-session-token'] || 'guest';
-      const saved = await SensitizationService.saveProgress(userId, lesson_id, score);
+      const saved = await SensitizationService.saveProgress(userId, lesson_id, safeScore);
+      res.json({ success: true, data: saved });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async getChecklist(req, res, next) {
+    try {
+      const userId = req.user?.id || req.headers['x-session-token'] || 'guest';
+      const checked = await SensitizationService.getChecklist(userId);
+      res.json({ success: true, data: checked });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async saveChecklistItem(req, res, next) {
+    try {
+      const { item_id, checked } = req.body;
+      if (!item_id) {
+        return res.status(400).json({ success: false, error: 'item_id is required' });
+      }
+      const userId = req.user?.id || req.headers['x-session-token'] || 'guest';
+      const saved = await SensitizationService.setChecklistItem(userId, item_id, Boolean(checked));
+      if (!saved) {
+        return res.status(404).json({ success: false, error: 'Checklist item not found' });
+      }
       res.json({ success: true, data: saved });
     } catch (error) {
       next(error);

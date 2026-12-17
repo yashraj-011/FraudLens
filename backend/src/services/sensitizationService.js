@@ -1,4 +1,9 @@
 import { supabase, isLiveSupabase } from '../config/supabase.js';
+import { TRANSLATIONS, SUPPORTED_LANGS } from './sensitizationTranslations.js';
+
+function normalizeLang(lang) {
+  return SUPPORTED_LANGS.includes(lang) ? lang : 'en';
+}
 
 const TRACKS = [
   {
@@ -402,37 +407,123 @@ const OFFICIAL_RESOURCES = [
   { title: 'DSCI Meri Digital Suraksha', url: 'https://www.dsci.in/content/meri-digital-suraksha', owner: 'Data Security Council of India' },
 ];
 
+// Stable ids let a user's ticks survive language changes. Order must match TRANSLATIONS[lang].checklist.
 const SAFETY_CHECKLIST = [
-  'Pause before acting on urgent threats or "limited-time" offers.',
-  'Never share OTPs, UPI PINs, passwords, or CVV with anyone.',
-  'Verify unexpected bank/KYC messages through official apps or card numbers.',
-  'Never install screen-sharing apps (AnyDesk/TeamViewer) for callers.',
-  'If money is lost in India, call 1930 immediately or visit cybercrime.gov.in.',
+  { id: 'pause', text: 'Pause before acting on urgent threats or "limited-time" offers.' },
+  { id: 'no-sharing', text: 'Never share OTPs, UPI PINs, passwords, or CVV with anyone.' },
+  { id: 'verify', text: 'Verify unexpected bank/KYC messages through official apps or card numbers.' },
+  { id: 'no-remote', text: 'Never install screen-sharing apps (AnyDesk/TeamViewer) for callers.' },
+  { id: 'report', text: 'If money is lost in India, call 1930 immediately or visit cybercrime.gov.in.' },
 ];
+
+// In-memory checklist fallback: Map<userId, Set<itemId>>
+const memoryChecklist = new Map();
 
 // In-memory progress fallback: Map<userId, Map<lessonId, { completion_status, best_score, updated_at }>>
 const memoryProgress = new Map();
 
 export class SensitizationService {
-  static getTracksAndLessons() {
+  static getTracksAndLessons(rawLang = 'en') {
+    const lang = normalizeLang(rawLang);
+    const tr = TRANSLATIONS[lang];
     return {
-      tracks: TRACKS,
-      lessons: LESSONS.map(({ id, track_id, topic, difficulty, duration, title, objective }) => ({
-        id,
-        track_id,
-        topic,
-        difficulty,
-        duration,
-        title,
-        objective,
+      language: lang,
+      tracks: TRACKS.map((t) => ({ ...t, ...(tr?.tracks?.[t.id] || {}) })),
+      lessons: LESSONS.map(({ id, track_id, topic, difficulty, duration, title, objective }) => {
+        const x = tr?.lessons?.[id];
+        return {
+          id,
+          track_id,
+          topic: x?.topic ?? topic,
+          difficulty,
+          duration,
+          title: x?.title ?? title,
+          objective: x?.objective ?? objective,
+        };
+      }),
+      checklist: SAFETY_CHECKLIST.map((item, i) => ({
+        id: item.id,
+        text: tr?.checklist?.[i] ?? item.text,
       })),
-      checklist: SAFETY_CHECKLIST,
       resources: OFFICIAL_RESOURCES,
     };
   }
 
-  static getLessonById(lessonId) {
-    return LESSONS.find((l) => l.id === lessonId) || null;
+  static getLessonById(lessonId, rawLang = 'en') {
+    const base = LESSONS.find((l) => l.id === lessonId);
+    if (!base) return null;
+
+    const lang = normalizeLang(rawLang);
+    const x = TRANSLATIONS[lang]?.lessons?.[lessonId];
+    if (!x) return { ...base, language: 'en' };
+
+    // isClue flags always come from the English base so answers cannot drift between languages.
+    const scenario = {
+      prompt: x.scenario.prompt,
+      options: base.scenario.options.map((o, i) => ({ ...o, text: x.scenario.options[i] ?? o.text })),
+      explanation: x.scenario.explanation,
+    };
+    const quiz = {
+      question: x.quiz.question,
+      options: x.quiz.options,
+      correct_answer: x.quiz.options[x.quiz.correct_index],
+      explanation: x.quiz.explanation,
+    };
+
+    return {
+      ...base,
+      language: lang,
+      topic: x.topic,
+      title: x.title,
+      objective: x.objective,
+      content: x.content,
+      warning_signs: x.warning_signs,
+      recommended_action: x.recommended_action,
+      scenario,
+      quiz,
+    };
+  }
+
+  static async getChecklist(userId) {
+    const key = userId || 'guest';
+    if (isLiveSupabase && supabase && userId) {
+      try {
+        const { data, error } = await supabase
+          .from('user_checklist_progress')
+          .select('item_id')
+          .eq('user_id', userId);
+        if (!error && data) {
+          return data.map((r) => r.item_id);
+        }
+      } catch {
+        // Fall back to memory
+      }
+    }
+    return Array.from(memoryChecklist.get(key) || []);
+  }
+
+  static async setChecklistItem(userId, itemId, checked) {
+    if (!SAFETY_CHECKLIST.some((i) => i.id === itemId)) return null;
+    const key = userId || 'guest';
+    if (!memoryChecklist.has(key)) memoryChecklist.set(key, new Set());
+    const set = memoryChecklist.get(key);
+    if (checked) set.add(itemId);
+    else set.delete(itemId);
+
+    if (isLiveSupabase && supabase && userId) {
+      try {
+        if (checked) {
+          await supabase
+            .from('user_checklist_progress')
+            .upsert({ user_id: userId, item_id: itemId, updated_at: new Date().toISOString() }, { onConflict: 'user_id,item_id' });
+        } else {
+          await supabase.from('user_checklist_progress').delete().eq('user_id', userId).eq('item_id', itemId);
+        }
+      } catch {
+        // Memory copy is already updated
+      }
+    }
+    return { item_id: itemId, checked: Boolean(checked) };
   }
 
   static async getUserProgress(userId) {
