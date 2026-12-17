@@ -41,7 +41,7 @@ export default function SignupPage() {
     if (password.length < 6) return setError('Password must be at least 6 characters.');
 
     setLoading(true);
-    const { error: authError } = await signUp(email.trim(), password, fullName.trim());
+    const { data, error: authError } = await signUp(email.trim(), password, fullName.trim());
     setLoading(false);
 
     if (authError) {
@@ -50,7 +50,11 @@ export default function SignupPage() {
       } else {
         setError(authError.message);
       }
+    } else if (data?.session) {
+      // Email confirmation is disabled in Supabase — user is already signed in
+      navigate('/overview', { replace: true });
     } else {
+      // Email confirmation is enabled — Supabase sent a verification email
       setSuccess(true);
     }
   };
