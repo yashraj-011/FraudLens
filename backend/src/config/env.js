@@ -15,5 +15,7 @@ export const config = {
   razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
   razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || '',
   youtubeApiKey: process.env.YOUTUBE_API_KEY || '',
+  brevoApiKey: process.env.BREVO_API_KEY || '',
+  brevoSenderEmail: process.env.BREVO_SENDER_EMAIL || 'jadhavyashraj510@gmail.com',
 };
 

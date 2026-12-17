@@ -11,6 +11,8 @@ import statsRoutes from './routes/statsRoutes.js';
 import knowledgeRoutes from './routes/knowledgeRoutes.js';
 import sensitizationRoutes from './routes/sensitizationRoutes.js';
 import videoRoutes from './routes/videoRoutes.js';
+import { requireAuth } from './middleware/authMiddleware.js';
+import { EmailService } from './services/emailService.js';
 
 const app = express();
 
@@ -52,6 +54,16 @@ app.use('/api/stats', statsRoutes);
 app.use('/api/knowledge-base', knowledgeRoutes);
 app.use('/api/sensitization', sensitizationRoutes);
 app.use('/api/videos', videoRoutes);
+
+// First-time login welcome email (sent once per user via Brevo)
+app.post('/api/auth/welcome', requireAuth, async (req, res, next) => {
+  try {
+    const result = await EmailService.sendFirstLoginEmail(req.user);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+});
 
 // Catch 404
 app.use('/api/*', (req, res) => {

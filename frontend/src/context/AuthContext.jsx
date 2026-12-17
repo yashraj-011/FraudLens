@@ -28,12 +28,22 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const triggerFirstLoginEmail = (currentUser, currentSession) => {
+    if (!currentUser?.id || !currentSession?.access_token) return;
+    if (currentUser.user_metadata?.welcome_email_sent) return;
+    const key = `fraudlens_welcomed_${currentUser.id}`;
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, '1');
+    api.post('/auth/welcome').catch(() => {});
+  };
+
   useEffect(() => {
     // Get initial session
     supabase.auth.getSession().then(({ data: { session: s } }) => {
       setSession(s);
       setUser(s?.user ?? null);
       checkAdminRole(s?.user ?? null, s);
+      triggerFirstLoginEmail(s?.user ?? null, s);
       setLoading(false);
     });
 
@@ -43,6 +53,7 @@ export function AuthProvider({ children }) {
         setSession(s);
         setUser(s?.user ?? null);
         checkAdminRole(s?.user ?? null, s);
+        triggerFirstLoginEmail(s?.user ?? null, s);
         setLoading(false);
       }
     );
