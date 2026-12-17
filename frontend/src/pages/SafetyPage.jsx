@@ -22,6 +22,22 @@ const URGENCY_OPTS = [
   { id: 'earlier', label: 'Earlier / Days ago' },
 ];
 
+const OFFICIAL_BANK_HELPLINES = [
+  { bank: 'SBI', number: '1800 1234 / 1800 2100' },
+  { bank: 'HDFC Bank', number: '1800 1600 / 1800 2600' },
+  { bank: 'ICICI Bank', number: '1800 1080' },
+  { bank: 'Axis Bank', number: '1800 419 5959' },
+  { bank: 'PNB', number: '1800 1800 / 1800 2021' },
+  { bank: 'Kotak Mahindra', number: '1860 266 2666' },
+];
+
+function buildCallScript(category, report) {
+  const amount = report?.loss_range && report.loss_range !== 'None' ? report.loss_range : '[Amount]';
+  const platform = report?.platform || '[Platform / App]';
+  const date = report?.incident_date || new Date().toISOString().split('T')[0];
+  return `Hello, I am calling to report an urgent ${category} incident that occurred on ${date} via ${platform}. The approximate amount involved is ${amount}. I have my 12-digit UTR / transaction reference number and the suspect account/UPI details ready. Please log my complaint immediately, initiate a lien/debit-freeze on the beneficiary account under the 1930 CFCFRMS network, and provide me with the official Acknowledgement Number.`;
+}
+
 export default function SafetyPage() {
   const navigate = useNavigate();
   const { activeCategory, setActiveCategory, submittedReport } = useIncidents();
@@ -36,7 +52,26 @@ export default function SafetyPage() {
     evidenceToKeep: [],
     officialChannels: [],
   });
-  const [completedSteps, setCompletedSteps] = useState({});
+  const [completedSteps, setCompletedSteps] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('fraudlens_safety_steps') || '{}');
+    } catch {
+      return {};
+    }
+  });
+  const [scriptCopied, setScriptCopied] = useState(false);
+
+  const callScript = buildCallScript(selectedCategory, submittedReport);
+
+  const handleCopyScript = async () => {
+    try {
+      await navigator.clipboard.writeText(callScript);
+      setScriptCopied(true);
+      setTimeout(() => setScriptCopied(false), 2500);
+    } catch {
+      // Ignore clipboard errors
+    }
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -67,7 +102,15 @@ export default function SafetyPage() {
 
   const toggleStep = (order) => {
     const key = `${selectedCategory}:${order}`;
-    setCompletedSteps((prev) => ({ ...prev, [key]: !prev[key] }));
+    setCompletedSteps((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try {
+        localStorage.setItem('fraudlens_safety_steps', JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
   };
 
   const doneCount = playbook.steps.filter((s) => completedSteps[`${selectedCategory}:${s.order}`]).length;
@@ -239,6 +282,19 @@ export default function SafetyPage() {
               </ul>
             </div>
           )}
+
+          {/* Ready-to-read Call Script for 1930 / Bank */}
+          <div style={{ marginTop: 16, padding: '16px 18px', borderRadius: 12, background: '#f8fafc', border: '1px solid var(--border)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
+              <strong style={{ fontSize: 14, color: 'var(--ink)' }}>🗣️ What to say when calling 1930 or your bank</strong>
+              <Button variant="secondary" onClick={handleCopyScript}>
+                {scriptCopied ? '✓ Script copied' : 'Copy script'}
+              </Button>
+            </div>
+            <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: 'var(--ink)', fontStyle: 'italic' }}>
+              “{callScript}”
+            </p>
+          </div>
         </section>
 
         {/* Right Sidebar: Official Channels + Evidence Checklist */}
@@ -279,6 +335,23 @@ export default function SafetyPage() {
                   <li key={ev}>{ev}</li>
                 ))}
               </ul>
+            </div>
+          )}
+
+          {playbook.isFinancial && (
+            <div className="panel" style={{ padding: '18px 20px' }}>
+              <h3 style={{ margin: '0 0 6px', fontSize: 15 }}>Verified Bank Fraud Helplines</h3>
+              <p style={{ margin: '0 0 10px', fontSize: 11, color: 'var(--muted)' }}>
+                Never search Google for bank numbers—use these official toll-free numbers or the number printed on your card.
+              </p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {OFFICIAL_BANK_HELPLINES.map((b) => (
+                  <div key={b.bank} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
+                    <strong>{b.bank}</strong>
+                    <span style={{ fontFamily: 'monospace', color: 'var(--blue)' }}>{b.number}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 
