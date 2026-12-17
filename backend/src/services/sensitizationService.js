@@ -1,0 +1,371 @@
+import { supabase, isLiveSupabase } from '../config/supabase.js';
+
+const TRACKS = [
+  {
+    id: 'children',
+    name: 'Children',
+    audience_group: 'Children (with parent/guardian)',
+    description: 'Build safe online habits: gaming rewards, unknown contacts, cyberbullying, and password safety.',
+    badge: 'Ages 8–14 · Guided',
+    safeguard: 'Designed for use with a parent, guardian, or teacher. No public messaging or open uploads.',
+  },
+  {
+    id: 'youth',
+    name: 'Youth',
+    audience_group: 'Youth & Young Adults',
+    description: 'Recognise scams and manipulation: UPI fraud, fake jobs/internships, phishing, and investment traps.',
+    badge: 'Ages 15–30 · Practical',
+    safeguard: 'Uses fictional scenarios only. Never enter real OTPs, passwords, or bank details.',
+  },
+  {
+    id: 'seniors',
+    name: 'Senior Citizens',
+    audience_group: 'Senior Citizens',
+    description: 'Use digital services confidently: fake bank/KYC calls, OTP & PIN safety, and screen-sharing scams.',
+    badge: 'Plain Language · Audio Ready',
+    safeguard: 'Step-by-step guidance with adjustable text size and audio read-aloud.',
+  },
+];
+
+const LESSONS = [
+  // ─── CHILDREN ────────────────────────────────────────────────
+  {
+    id: 'ch-gaming-rewards',
+    track_id: 'children',
+    topic: 'Online Gaming Rewards',
+    difficulty: 'Beginner',
+    duration: '3 min',
+    title: 'Free Coins & Skin Giveaways in Games',
+    objective: 'Recognise fake game-reward links that ask for your account password or parent’s payment card.',
+    content:
+      'In many online games, strangers or pop-up messages promise "free coins", "rare skins", or "instant level-ups" if you click a link or share your game login. Real game companies never ask for your password or a parent’s bank OTP to give rewards.',
+    warning_signs: [
+      'A stranger in game chat sends an external website link.',
+      'The site asks for your game password, email, or a parent’s card/OTP.',
+      'The offer says "Only 2 minutes left!" to rush you.',
+    ],
+    recommended_action: 'Close the message, do not click the link, and tell a parent, guardian, or teacher.',
+    source: 'FraudLens Editorial / DSCI Meri Digital Suraksha',
+    reviewed_at: '2026-12-01',
+    scenario: {
+      prompt:
+        'Fictional game chat message: "Congrats! You won 5,000 FREE Game Coins. Claim in 60 seconds at bit.ly/free-coins-now by entering your username & password!"',
+      options: [
+        { id: 'c1', text: 'Promises 5,000 free coins from an unknown chat message', isClue: true },
+        { id: 'c2', text: 'Creates urgency ("Claim in 60 seconds")', isClue: true },
+        { id: 'c3', text: 'Asks for your game password on an external link', isClue: true },
+        { id: 'c4', text: 'Uses the word "Congrats"', isClue: false },
+      ],
+      explanation:
+        'Real game rewards never come from random chat links asking for your password or rushing you with a 60-second timer.',
+    },
+    quiz: {
+      question: 'What should you do if a player sends you a link for free game coins?',
+      options: [
+        'Enter your password quickly before the timer ends',
+        'Ask your friend to try it first',
+        'Close it without clicking and inform a parent or guardian',
+      ],
+      correct_answer: 'Close it without clicking and inform a parent or guardian',
+      explanation: 'Never share your password or click unknown reward links. Always check with a trusted adult.',
+    },
+  },
+  {
+    id: 'ch-unknown-contacts',
+    track_id: 'children',
+    topic: 'Unknown Contacts & Privacy',
+    difficulty: 'Beginner',
+    duration: '3 min',
+    title: 'Handling Unknown Messages & Personal Info',
+    objective: 'Understand what personal details must stay private online.',
+    content:
+      'People online are not always who they claim to be. Even if someone says they are your age or a classmate, never share your school name, home address, phone number, or photos with people you only know online.',
+    warning_signs: [
+      'Someone you do not know in real life asks for your photo or address.',
+      'They ask you to keep the chat a secret from your parents.',
+      'They offer gifts or praise to make you feel pressured.',
+    ],
+    recommended_action: 'Stop replying, block/report the account, and show the message to a parent or teacher.',
+    source: 'FraudLens Editorial / CERT-In Awareness',
+    reviewed_at: '2026-12-01',
+    scenario: {
+      prompt:
+        'Fictional message: "Hey! I’m new at your school. Send me a selfie and your home address so we can hang out, but don’t tell your parents!"',
+      options: [
+        { id: 'c1', text: 'Asks for a selfie and home address', isClue: true },
+        { id: 'c2', text: 'Tells you "don’t tell your parents"', isClue: true },
+        { id: 'c3', text: 'Says "Hey! I’m new"', isClue: false },
+      ],
+      explanation:
+        'Any stranger asking for personal photos, your address, or telling you to keep secrets from parents is a major safety red flag.',
+    },
+    quiz: {
+      question: 'Which information is safe to share with an online-only friend?',
+      options: [
+        'Your home address',
+        'Your school name and phone number',
+        'None of these — keep personal details private',
+      ],
+      correct_answer: 'None of these — keep personal details private',
+      explanation: 'Personal details like your address, school, and phone number should never be shared with strangers online.',
+    },
+  },
+
+  // ─── YOUTH ───────────────────────────────────────────────────
+  {
+    id: 'yo-upi-collect',
+    track_id: 'youth',
+    topic: 'UPI & Payment Fraud',
+    difficulty: 'Beginner',
+    duration: '4 min',
+    title: 'UPI PIN Is Only for Sending Money — Never Receiving',
+    objective: 'Spot fake "receive money" UPI requests and QR codes.',
+    content:
+      'A common trick on marketplaces and social media is sending a UPI Collect Request or QR code and claiming you need to scan it or enter your UPI PIN to "receive" a refund or payment. In reality, entering your UPI PIN ALWAYS deducts money from your account.',
+    warning_signs: [
+      'A buyer asks you to scan a QR code to receive payment.',
+      'You receive a UPI notification saying "Pay ₹5,000" when you expected to receive money.',
+      'The caller stays on the phone rushing you to enter your PIN.',
+    ],
+    recommended_action: 'Decline the collect request immediately. Never enter your UPI PIN to receive money.',
+    source: 'FraudLens Editorial / NPCI & 1930 Guidance',
+    reviewed_at: '2026-12-01',
+    scenario: {
+      prompt:
+        'Fictional marketplace chat: "I have sent ₹4,500 for your old phone. Scan this QR code and enter your UPI PIN to accept the money into your bank."',
+      options: [
+        { id: 'c1', text: 'Asks you to scan a QR code to receive money', isClue: true },
+        { id: 'c2', text: 'Asks you to enter your UPI PIN to "accept" funds', isClue: true },
+        { id: 'c3', text: 'Mentions buying your old phone', isClue: false },
+      ],
+      explanation:
+        'You never need to scan a QR code or enter a UPI PIN to receive money. Doing so sends money out of your account.',
+    },
+    quiz: {
+      question: 'When do you need to enter your UPI PIN?',
+      options: [
+        'To receive a refund from a seller',
+        'Only when you are sending money out of your account',
+        'To verify your bank account is active',
+      ],
+      correct_answer: 'Only when you are sending money out of your account',
+      explanation: 'UPI PIN is strictly for authorizing outgoing payments, never for receiving funds.',
+    },
+  },
+  {
+    id: 'yo-fake-jobs',
+    track_id: 'youth',
+    topic: 'Fake Jobs & Task Scams',
+    difficulty: 'Intermediate',
+    duration: '4 min',
+    title: 'Part-Time "Like & Subscribe" / Internship Scams',
+    objective: 'Identify advance-fee job scams that pay small amounts first to build trust.',
+    content:
+      'Scammers message young people on WhatsApp or Telegram offering easy daily income for liking videos or rating hotels. They may pay ₹150–₹300 initially to gain trust, then demand "prepaid task deposits" of ₹5,000+ before blocking withdrawals.',
+    warning_signs: [
+      'Unsolicited job offer on WhatsApp/Telegram with unusually high daily pay.',
+      'Small initial payout followed by a requirement to deposit your own money.',
+      'Communication happens only on Telegram groups with fake "profit" screenshots.',
+    ],
+    recommended_action: 'Legitimate employers never ask you to pay money to unlock salary or tasks. Stop and block.',
+    source: 'FraudLens Editorial / MHA Cybercrime Advisory',
+    reviewed_at: '2026-12-01',
+    scenario: {
+      prompt:
+        'Fictional Telegram message: "Earn ₹3,000/day liking YouTube videos! You received ₹200 bonus. Now deposit ₹2,000 into our VIP task pool to unlock ₹8,000."',
+      options: [
+        { id: 'c1', text: 'Unrealistic pay (₹3,000/day) for simple likes', isClue: true },
+        { id: 'c2', text: 'Small ₹200 bonus used to build false trust', isClue: true },
+        { id: 'c3', text: 'Requires you to deposit ₹2,000 to unlock earnings', isClue: true },
+        { id: 'c4', text: 'Mentions YouTube', isClue: false },
+      ],
+      explanation:
+        'Paying a small bonus first is a classic hook. No real job asks you to deposit your own money to earn wages.',
+    },
+    quiz: {
+      question: 'What is the biggest sign of a task-based job scam?',
+      options: [
+        'They ask for your resume',
+        'They ask you to deposit money to unlock higher-paying tasks',
+        'They schedule a video interview',
+      ],
+      correct_answer: 'They ask you to deposit money to unlock higher-paying tasks',
+      explanation: 'Any job or internship requiring a deposit or "VIP task fee" is a scam.',
+    },
+  },
+
+  // ─── SENIOR CITIZENS ─────────────────────────────────────────
+  {
+    id: 'sr-kyc-calls',
+    track_id: 'seniors',
+    topic: 'Fake Bank & KYC Calls',
+    difficulty: 'Beginner',
+    duration: '4 min',
+    title: 'Spot the Scam: Fake Bank & KYC Blocking Messages',
+    objective: 'Recognise urgent KYC/account-blocking threats and verify safely.',
+    content:
+      'Scammers send SMS or WhatsApp messages claiming your bank account, SIM card, or electricity connection will be blocked today unless you click a link or call a number. Real banks never ask for your OTP, PIN, or CVV over phone or SMS links.',
+    warning_signs: [
+      'Threatens immediate account blocking ("today" or "within 2 hours").',
+      'Contains a shortened or unfamiliar link for KYC.',
+      'Asks you to read out an OTP or install an app.',
+    ],
+    recommended_action: 'Do not click the link. Call your bank using the official number printed on the back of your debit card.',
+    source: 'FraudLens Editorial / RBI Kehta Hai',
+    reviewed_at: '2026-12-01',
+    scenario: {
+      prompt:
+        'Fictional SMS: "Your bank account will be blocked today. Click this link immediately to complete KYC verification: http://kyc-update-now.in"',
+      options: [
+        { id: 'c1', text: 'Threatens immediate account blocking ("today")', isClue: true },
+        { id: 'c2', text: 'Pressures you to act "immediately"', isClue: true },
+        { id: 'c3', text: 'Includes an unverified external link for KYC', isClue: true },
+        { id: 'c4', text: 'Mentions the word "bank"', isClue: false },
+      ],
+      explanation:
+        'Urgent threats and unexpected links are used to panic people. Always contact your bank through its official app or card number.',
+    },
+    quiz: {
+      question: 'If you get an SMS saying your bank KYC is expired, what is the safest step?',
+      options: [
+        'Click the SMS link and enter your OTP',
+        'Call the mobile number written inside the SMS',
+        'Ignore the link and check with your bank’s official app or branch',
+      ],
+      correct_answer: 'Ignore the link and check with your bank’s official app or branch',
+      explanation: 'Always verify independently through official bank channels, never through links or numbers in an unexpected SMS.',
+    },
+  },
+  {
+    id: 'sr-screen-share',
+    track_id: 'seniors',
+    topic: 'Remote-Access & Screen-Sharing',
+    difficulty: 'Beginner',
+    duration: '4 min',
+    title: 'Never Install Screen-Sharing Apps for "Support"',
+    objective: 'Understand why remote-access apps let scammers see your OTPs and bank apps.',
+    content:
+      'Fake customer-care agents often ask you to download apps like AnyDesk, TeamViewer, or QuickSupport to "fix a refund" or "update KYC". Once installed, they can watch your screen, read your OTPs, and transfer money.',
+    warning_signs: [
+      'A caller asks you to install AnyDesk, TeamViewer, or a screen-sharing app.',
+      'They ask you to open your banking or UPI app while sharing your screen.',
+      'They ask for the 9-digit code shown on the remote app.',
+    ],
+    recommended_action: 'Hang up immediately. Never install remote-access apps on the instruction of an unknown caller.',
+    source: 'FraudLens Editorial / CERT-In',
+    reviewed_at: '2026-12-01',
+    scenario: {
+      prompt:
+        'Fictional call transcript: "Sir, to process your ₹2,000 refund, please download QuickSupport from Play Store and tell me the 9-digit code on your screen."',
+      options: [
+        { id: 'c1', text: 'Asks you to download QuickSupport / remote-access app', isClue: true },
+        { id: 'c2', text: 'Asks for the 9-digit remote-access code', isClue: true },
+        { id: 'c3', text: 'Promises a ₹2,000 refund over the phone', isClue: true },
+        { id: 'c4', text: 'Uses polite language ("Sir")', isClue: false },
+      ],
+      explanation:
+        'Giving someone remote access to your phone lets them see your screen and steal OTPs or banking credentials.',
+    },
+    quiz: {
+      question: 'Should a bank or customer-care agent ever ask you to install a screen-sharing app?',
+      options: [
+        'Yes, for faster refunds',
+        'No — never install screen-sharing apps for unknown callers',
+        'Only if they sound polite',
+      ],
+      correct_answer: 'No — never install screen-sharing apps for unknown callers',
+      explanation: 'Legitimate banks and support teams never need remote control of your phone.',
+    },
+  },
+];
+
+const SAFETY_CHECKLIST = [
+  'Pause before acting on urgent threats or "limited-time" offers.',
+  'Never share OTPs, UPI PINs, passwords, or CVV with anyone.',
+  'Verify unexpected bank/KYC messages through official apps or card numbers.',
+  'Never install screen-sharing apps (AnyDesk/TeamViewer) for callers.',
+  'If money is lost in India, call 1930 immediately or visit cybercrime.gov.in.',
+];
+
+// In-memory progress fallback: Map<userId, Map<lessonId, { completion_status, best_score, updated_at }>>
+const memoryProgress = new Map();
+
+export class SensitizationService {
+  static getTracksAndLessons() {
+    return {
+      tracks: TRACKS,
+      lessons: LESSONS.map(({ id, track_id, topic, difficulty, duration, title, objective }) => ({
+        id,
+        track_id,
+        topic,
+        difficulty,
+        duration,
+        title,
+        objective,
+      })),
+      checklist: SAFETY_CHECKLIST,
+    };
+  }
+
+  static getLessonById(lessonId) {
+    return LESSONS.find((l) => l.id === lessonId) || null;
+  }
+
+  static async getUserProgress(userId) {
+    const key = userId || 'guest';
+    if (isLiveSupabase && supabase && userId) {
+      try {
+        const { data, error } = await supabase
+          .from('user_learning_progress')
+          .select('lesson_id, completion_status, best_score, updated_at')
+          .eq('user_id', userId);
+        if (!error && data) {
+          return data;
+        }
+      } catch {
+        // Fallback to memory
+      }
+    }
+    const userMap = memoryProgress.get(key);
+    if (!userMap) return [];
+    return Array.from(userMap.entries()).map(([lesson_id, val]) => ({
+      lesson_id,
+      ...val,
+    }));
+  }
+
+  static async saveProgress(userId, lessonId, score) {
+    const key = userId || 'guest';
+    if (!memoryProgress.has(key)) {
+      memoryProgress.set(key, new Map());
+    }
+    const userMap = memoryProgress.get(key);
+    const existing = userMap.get(lessonId);
+    const best_score = Math.max(existing?.best_score || 0, Number(score) || 0);
+    const record = {
+      completion_status: 'completed',
+      best_score,
+      updated_at: new Date().toISOString(),
+    };
+    userMap.set(lessonId, record);
+
+    if (isLiveSupabase && supabase && userId) {
+      try {
+        await supabase.from('user_learning_progress').upsert(
+          {
+            user_id: userId,
+            lesson_id: lessonId,
+            completion_status: 'completed',
+            best_score,
+            updated_at: record.updated_at,
+          },
+          { onConflict: 'user_id,lesson_id' }
+        );
+      } catch {
+        // Keep memory fallback
+      }
+    }
+
+    return { lesson_id: lessonId, ...record };
+  }
+}

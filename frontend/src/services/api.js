@@ -67,4 +67,11 @@ export const knowledgeApi = {
   getSafety: (category) => api.get(`/knowledge-base/safety/${encodeURIComponent(category)}`),
 };
 
+export const sensitizationApi = {
+  getTracks: () => api.get('/sensitization/tracks'),
+  getLesson: (id) => api.get(`/sensitization/lessons/${id}`),
+  getProgress: () => api.get('/sensitization/progress'),
+  saveProgress: (lesson_id, score) => api.post('/sensitization/progress', { lesson_id, score }),
+};
+
 export default api;
