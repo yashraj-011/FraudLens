@@ -277,6 +277,129 @@ const LESSONS = [
       explanation: 'Legitimate banks and support teams never need remote control of your phone.',
     },
   },
+  {
+    id: 'ch-strong-passwords',
+    track_id: 'children',
+    topic: 'Passwords & Account Safety',
+    difficulty: 'Beginner',
+    duration: '3 min',
+    title: 'Creating Strong Passwords & Keeping Logins Private',
+    objective: 'Learn how to make a strong password and why you should never share it with friends.',
+    content:
+      'A strong password is like a secret key to your room. Avoid using your name, birthday, or "123456". Use a mix of letters, numbers, and symbols, and never share your password even with close friends.',
+    warning_signs: [
+      'A friend or classmate asks for your game or school account password.',
+      'You use the same simple password (like your birthday) everywhere.',
+    ],
+    recommended_action: 'Use unique passphrases and ask a parent to help enable two-step verification where available.',
+    source: 'FraudLens Editorial / DSCI',
+    reviewed_at: '2026-12-01',
+    scenario: {
+      prompt:
+        'Fictional chat: "Bro, give me your game password for 5 minutes, I will help you win the match and give it back!"',
+      options: [
+        { id: 'c1', text: 'Asks for your private account password', isClue: true },
+        { id: 'c2', text: 'Promises to give it back in 5 minutes', isClue: true },
+        { id: 'c3', text: 'Talks about winning a match', isClue: false },
+      ],
+      explanation: 'Never share your password with anyone, even friends. Once shared, your account can be taken over.',
+    },
+    quiz: {
+      question: 'Which password is the safest?',
+      options: [
+        'rahul2014',
+        '12345678',
+        'BlueTiger!84#Sky',
+      ],
+      correct_answer: 'BlueTiger!84#Sky',
+      explanation: 'A long passphrase mixing uppercase, lowercase, numbers, and symbols is much harder to guess.',
+    },
+  },
+  {
+    id: 'yo-investment-deepfake',
+    track_id: 'youth',
+    topic: 'Investment & Deepfake Scams',
+    difficulty: 'Intermediate',
+    duration: '4 min',
+    title: 'Guaranteed-Return Crypto & Celebrity Deepfake Ads',
+    objective: 'Spot fake trading dashboards and AI-generated celebrity endorsement videos.',
+    content:
+      'Scammers run social media ads using AI-cloned voices/videos of celebrities or finance influencers promising "double money in 7 days". Their trading app shows fake profits, but blocks withdrawals when you try to cash out.',
+    warning_signs: [
+      'Promises guaranteed or fixed high returns with zero risk.',
+      'Requires downloading an APK or unknown app outside official app stores.',
+      'Asks for "tax" or "release fees" before allowing withdrawal.',
+    ],
+    recommended_action: 'Verify if the platform is registered with SEBI/RBI before investing. Never pay a fee to withdraw your own money.',
+    source: 'FraudLens Editorial / SEBI & CERT-In',
+    reviewed_at: '2026-12-01',
+    scenario: {
+      prompt:
+        'Fictional ad: "Watch this viral video of a famous CEO! Invest ₹5,000 today and withdraw ₹25,000 guaranteed in 48 hours. Download our VIP Trading APK!"',
+      options: [
+        { id: 'c1', text: 'Promises guaranteed 5x returns in 48 hours', isClue: true },
+        { id: 'c2', text: 'Asks you to install an unverified APK file', isClue: true },
+        { id: 'c3', text: 'Uses a "viral celebrity video" to build instant trust', isClue: true },
+        { id: 'c4', text: 'Mentions ₹5,000', isClue: false },
+      ],
+      explanation: 'Guaranteed high returns and APK downloads outside official stores are classic investment scam indicators.',
+    },
+    quiz: {
+      question: 'If a trading app asks you to pay an 18% "release fee" to withdraw your profits, what should you do?',
+      options: [
+        'Pay the fee quickly to get your profits',
+        'Stop sending money immediately — it is a withdrawal-block scam',
+        'Borrow money to pay the fee',
+      ],
+      correct_answer: 'Stop sending money immediately — it is a withdrawal-block scam',
+      explanation: 'Legitimate platforms deduct applicable fees from your balance; they never ask you to deposit extra money to unlock withdrawals.',
+    },
+  },
+  {
+    id: 'sr-safe-payments',
+    track_id: 'seniors',
+    topic: 'Safe Digital Payments',
+    difficulty: 'Beginner',
+    duration: '4 min',
+    title: 'Checking Before You Pay: Safe UPI & Card Habits',
+    objective: 'Learn simple habits to verify recipients and protect your PIN.',
+    content:
+      'Digital payments are safe when you follow three simple rules: always check the receiver’s verified name before entering your UPI PIN, never share your PIN or OTP on a call, and keep daily transaction limits reasonable.',
+    warning_signs: [
+      'Someone pressures you to pay immediately without letting you check the receiver name.',
+      'A caller asks you to read out the 6-digit OTP sent to your phone.',
+    ],
+    recommended_action: 'Take your time, verify the recipient name on screen, and call a trusted family member if anything feels rushed.',
+    source: 'FraudLens Editorial / RBI Kehta Hai',
+    reviewed_at: '2026-12-01',
+    scenario: {
+      prompt:
+        'Fictional call: "Uncle, I am your nephew’s friend. He needs ₹10,000 urgently for hospital. Don’t call him, just send it to this UPI ID right now!"',
+      options: [
+        { id: 'c1', text: 'Tells you "Don’t call him" to stop you from verifying', isClue: true },
+        { id: 'c2', text: 'Creates a medical emergency to rush you', isClue: true },
+        { id: 'c3', text: 'Asks for money to an unfamiliar UPI ID', isClue: true },
+        { id: 'c4', text: 'Calls you "Uncle"', isClue: false },
+      ],
+      explanation: 'Impersonation scammers create fake emergencies and tell you not to call the real person so you cannot verify.',
+    },
+    quiz: {
+      question: 'What should you do if someone calls claiming a family member needs urgent money?',
+      options: [
+        'Send the money immediately without checking',
+        'Hang up and call your family member directly on their known number',
+        'Share your debit card number',
+      ],
+      correct_answer: 'Hang up and call your family member directly on their known number',
+      explanation: 'Always pause and verify directly with your family member on their saved phone number.',
+    },
+  },
+];
+
+const OFFICIAL_RESOURCES = [
+  { title: 'National Cybercrime Reporting Portal', url: 'https://cybercrime.gov.in', owner: 'Ministry of Home Affairs' },
+  { title: 'CERT-In Cyber Awareness Booklets', url: 'https://www.cert-in.org.in/AwarenessBooklets.jsp', owner: 'CERT-In' },
+  { title: 'DSCI Meri Digital Suraksha', url: 'https://www.dsci.in/content/meri-digital-suraksha', owner: 'Data Security Council of India' },
 ];
 
 const SAFETY_CHECKLIST = [
@@ -304,6 +427,7 @@ export class SensitizationService {
         objective,
       })),
       checklist: SAFETY_CHECKLIST,
+      resources: OFFICIAL_RESOURCES,
     };
   }
 

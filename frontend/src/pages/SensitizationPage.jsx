@@ -8,6 +8,7 @@ export default function SensitizationPage() {
   const [tracks, setTracks] = useState([]);
   const [lessons, setLessons] = useState([]);
   const [checklist, setChecklist] = useState([]);
+  const [resources, setResources] = useState([]);
   const [progress, setProgress] = useState([]);
 
   const [selectedTrack, setSelectedTrack] = useState('youth');
@@ -29,6 +30,7 @@ export default function SensitizationPage() {
           setTracks(d.tracks || []);
           setLessons(d.lessons || []);
           setChecklist(d.checklist || []);
+          setResources(d.resources || []);
         }
         if (pRes.status === 'fulfilled' && pRes.value?.data?.success) {
           setProgress(pRes.value.data.data || []);
@@ -100,6 +102,8 @@ export default function SensitizationPage() {
   const trackLessons = lessons.filter((l) => l.track_id === selectedTrack);
   const currentTrackObj = tracks.find((t) => t.id === selectedTrack);
   const completedIds = new Set(progress.map((p) => p.lesson_id));
+  const trackCompletedCount = trackLessons.filter((l) => completedIds.has(l.id)).length;
+  const trackPct = trackLessons.length > 0 ? Math.round((trackCompletedCount / trackLessons.length) * 100) : 0;
 
   return (
     <div style={{ fontSize: largeText ? '17px' : 'inherit' }}>
@@ -160,9 +164,27 @@ export default function SensitizationPage() {
       </div>
 
       {currentTrackObj && (
-        <p style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 16 }}>
-          <Icon name="shield" size={14} /> <strong>Safeguard:</strong> {currentTrackObj.safeguard}
-        </p>
+        <div style={{ marginBottom: 16 }}>
+          <p style={{ fontSize: 12, color: 'var(--muted)', margin: '0 0 10px' }}>
+            <Icon name="shield" size={14} /> <strong>Safeguard:</strong> {currentTrackObj.safeguard}
+          </p>
+          <div style={{ padding: '12px 16px', borderRadius: 10, background: '#fff', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+            <div style={{ flex: 1, minWidth: 180 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
+                <span>{currentTrackObj.name} Path Progress</span>
+                <span>{trackCompletedCount} / {trackLessons.length} lessons ({trackPct}%)</span>
+              </div>
+              <div style={{ height: 8, borderRadius: 999, background: '#e8edf3', overflow: 'hidden' }}>
+                <div style={{ width: `${trackPct}%`, height: '100%', background: trackPct === 100 ? '#1a7f4b' : 'var(--blue)', transition: 'width 0.3s ease' }} />
+              </div>
+            </div>
+            {trackPct === 100 && trackLessons.length > 0 && (
+              <span style={{ padding: '4px 10px', borderRadius: 999, background: '#eefaf3', color: '#1a7f4b', fontSize: 12, fontWeight: 700 }}>
+                ★ Path Completed
+              </span>
+            )}
+          </div>
+        </div>
       )}
 
       {/* Lesson List OR Active Lesson View */}
@@ -342,7 +364,7 @@ export default function SensitizationPage() {
       )}
 
       {/* Repeatable Safety Checklist */}
-      <section className="panel" style={{ padding: '18px 20px' }}>
+      <section className="panel" style={{ padding: '18px 20px', marginBottom: 18 }}>
         <h3 style={{ margin: '0 0 10px', fontSize: 15 }}>Repeatable Safety Checklist</h3>
         <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7, fontSize: 13, color: 'var(--ink)' }}>
           {checklist.map((item) => (
@@ -350,6 +372,34 @@ export default function SensitizationPage() {
           ))}
         </ul>
       </section>
+
+      {/* Official Reference Resources */}
+      {resources.length > 0 && (
+        <section className="panel" style={{ padding: '18px 20px' }}>
+          <h3 style={{ margin: '0 0 10px', fontSize: 15 }}>Official Awareness Resources</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+            {resources.map((res) => (
+              <a
+                key={res.url}
+                href={res.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  padding: '12px 14px',
+                  borderRadius: 8,
+                  border: '1px solid var(--border)',
+                  textDecoration: 'none',
+                  color: 'var(--ink)',
+                  background: '#fafbfd',
+                }}
+              >
+                <strong style={{ display: 'block', fontSize: 13, color: 'var(--blue)' }}>{res.title} ↗</strong>
+                <span style={{ fontSize: 11, color: 'var(--muted)' }}>{res.owner}</span>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
