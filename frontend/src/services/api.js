@@ -76,4 +76,10 @@ export const sensitizationApi = {
   saveChecklistItem: (item_id, checked) => api.post('/sensitization/checklist', { item_id, checked }),
 };
 
+export const videoApi = {
+  getTrending: (category) => api.get('/videos/trending', { params: category && category !== 'All' ? { category } : {} }),
+  addAdminVideo: (data) => api.post('/videos/admin', data),
+  deleteAdminVideo: (id) => api.delete(`/videos/admin/${id}`),
+};
+
 export default api;

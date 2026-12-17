@@ -10,6 +10,7 @@ import incidentRoutes from './routes/incidentRoutes.js';
 import statsRoutes from './routes/statsRoutes.js';
 import knowledgeRoutes from './routes/knowledgeRoutes.js';
 import sensitizationRoutes from './routes/sensitizationRoutes.js';
+import videoRoutes from './routes/videoRoutes.js';
 
 const app = express();
 
@@ -50,6 +51,7 @@ app.use('/api/incidents', incidentRoutes);
 app.use('/api/stats', statsRoutes);
 app.use('/api/knowledge-base', knowledgeRoutes);
 app.use('/api/sensitization', sensitizationRoutes);
+app.use('/api/videos', videoRoutes);
 
 // Catch 404
 app.use('/api/*', (req, res) => {

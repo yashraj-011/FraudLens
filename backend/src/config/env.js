@@ -14,5 +14,6 @@ export const config = {
     .filter(Boolean),
   razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
   razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || '',
+  youtubeApiKey: process.env.YOUTUBE_API_KEY || '',
 };
 

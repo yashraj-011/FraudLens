@@ -5,7 +5,7 @@ import Button from '../components/common/Button';
 import Icon from '../components/common/Icon';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { incidentApi } from '../services/api';
+import { incidentApi, videoApi } from '../services/api';
 
 // ─── Toast helper ────────────────────────────────────────────────
 function useToast() {
@@ -122,7 +122,7 @@ function InspectModal({ item, onClose, onSave, onDelete, onHide }) {
 }
 
 // ─── Main AdminPage ───────────────────────────────────────────────
-const TABS = ['Moderation Queue', 'Surge Alerts', 'Audit Log'];
+const TABS = ['Moderation Queue', 'Surge Alerts', 'Audit Log', 'Trending Videos'];
 const STATUS_OPTS = ['All', 'Pending', 'Review needed', 'Public', 'Hidden', 'Rejected'];
 const CATEGORY_OPTS = ['All categories', 'Investment Scam', 'Online Shopping Fraud', 'Phishing', 'Identity Theft', 'Online Blackmail', 'Job Fraud', 'Loan Scam', 'Romance Scam'];
 const SEVERITY_OPTS = ['high', 'medium', 'low'];
@@ -155,6 +155,18 @@ export default function AdminPage() {
   // ── Audit log state
   const [auditLog, setAuditLog] = useState([]);
 
+  // ── Trending Videos state
+  const [pinnedVideos, setPinnedVideos] = useState([]);
+  const [youtubeConfigured, setYoutubeConfigured] = useState(false);
+  const [videoForm, setVideoForm] = useState({
+    title: '',
+    youtube_url: '',
+    category: 'Investment Scam',
+    channel_name: 'Official / Cyber Dost',
+    description: '',
+  });
+  const [videoSaving, setVideoSaving] = useState(false);
+
   // ── Toast
   const { toasts, show: showToast } = useToast();
 
@@ -168,7 +180,8 @@ export default function AdminPage() {
       incidentApi.getAdminQueue(),
       incidentApi.getAuditLog(),
       incidentApi.getAlerts(),
-    ]).then(([qRes, aRes, alRes]) => {
+      videoApi.getTrending(),
+    ]).then(([qRes, aRes, alRes, vRes]) => {
       if (qRes.status === 'fulfilled' && qRes.value?.data?.success) {
         setQueue(qRes.value.data.data || []);
       }
@@ -177,6 +190,10 @@ export default function AdminPage() {
       }
       if (alRes.status === 'fulfilled' && alRes.value?.data?.success) {
         setAlerts(alRes.value.data.data || []);
+      }
+      if (vRes.status === 'fulfilled' && vRes.value?.data?.success) {
+        setPinnedVideos(vRes.value.data.data?.pinned || []);
+        setYoutubeConfigured(Boolean(vRes.value.data.data?.youtubeConfigured));
       }
       setPageLoading(false);
     }).catch(() => {
@@ -274,6 +291,43 @@ export default function AdminPage() {
       await incidentApi.deleteAlert(id);
       setAlerts((prev) => prev.filter((a) => a.id !== id));
       showToast('Alert removed');
+    } catch (err) {
+      showToast(`Failed: ${err.response?.data?.error || err.message}`, 'error');
+    }
+  };
+
+  // ── Trending Video helpers
+  const handleAddVideo = async () => {
+    if (!videoForm.title.trim() || !videoForm.youtube_url.trim()) {
+      showToast('Video title and YouTube URL are required', 'error');
+      return;
+    }
+    setVideoSaving(true);
+    try {
+      const res = await videoApi.addAdminVideo(videoForm);
+      if (res.data?.success) {
+        setPinnedVideos((prev) => [res.data.data, ...prev]);
+        setVideoForm({
+          title: '',
+          youtube_url: '',
+          category: 'Investment Scam',
+          channel_name: 'Official / Cyber Dost',
+          description: '',
+        });
+        showToast('Trending video pinned');
+      }
+    } catch (err) {
+      showToast(err.response?.data?.error || 'Failed to add video', 'error');
+    } finally {
+      setVideoSaving(false);
+    }
+  };
+
+  const handleRemoveVideo = async (id) => {
+    try {
+      await videoApi.deleteAdminVideo(id);
+      setPinnedVideos((prev) => prev.filter((v) => v.id !== id));
+      showToast('Video removed');
     } catch (err) {
       showToast(`Failed: ${err.response?.data?.error || err.message}`, 'error');
     }
@@ -583,6 +637,99 @@ export default function AdminPage() {
               </span>
             </div>
           ))}
+        </section>
+      )}
+
+      {/* ── Tab 3: Trending Videos */}
+      {activeTab === 3 && (
+        <section className="panel" style={{ padding: '20px 24px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
+            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Pin a Trending Fraud Video (YouTube)</h3>
+            <span className="flag" style={{ background: youtubeConfigured ? '#eefaf3' : '#fff8e6', color: youtubeConfigured ? '#1a7f4b' : '#7f6b48' }}>
+              {youtubeConfigured ? '✓ Auto YouTube API Active' : 'Auto YouTube API: Not Configured (set YOUTUBE_API_KEY)'}
+            </span>
+          </div>
+          <div className="admin-alert-form">
+            <input
+              className="search-input"
+              placeholder="Video title (e.g. Digital Arrest Scam Alert — RBI & Cyber Dost)"
+              value={videoForm.title}
+              onChange={(e) => setVideoForm((f) => ({ ...f, title: e.target.value }))}
+            />
+            <input
+              className="search-input"
+              placeholder="YouTube URL (e.g. https://www.youtube.com/watch?v=... or https://youtu.be/...)"
+              value={videoForm.youtube_url}
+              onChange={(e) => setVideoForm((f) => ({ ...f, youtube_url: e.target.value }))}
+            />
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <select
+                className="admin-select"
+                value={videoForm.category}
+                onChange={(e) => setVideoForm((f) => ({ ...f, category: e.target.value }))}
+              >
+                {['Investment Scam', 'UPI Fraud', 'Phishing', 'Digital Arrest / KYC', 'Job Fraud', 'Online Blackmail', 'Online Shopping Fraud', 'Identity Theft'].map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+              <input
+                className="search-input"
+                placeholder="Channel / Source (e.g. Cyber Dost, RBI)"
+                value={videoForm.channel_name}
+                onChange={(e) => setVideoForm((f) => ({ ...f, channel_name: e.target.value }))}
+                style={{ flex: 1, minWidth: 180 }}
+              />
+            </div>
+            <textarea
+              placeholder="Short summary of what users will learn from this video (optional)…"
+              value={videoForm.description}
+              onChange={(e) => setVideoForm((f) => ({ ...f, description: e.target.value }))}
+              rows={3}
+              style={{
+                width: '100%', padding: '10px 12px', border: '1px solid var(--border)',
+                borderRadius: 8, fontSize: 13, lineHeight: 1.6, resize: 'vertical',
+                fontFamily: 'inherit', color: 'var(--ink)', boxSizing: 'border-box',
+              }}
+            />
+            <Button variant="primary" disabled={videoSaving} onClick={handleAddVideo}>
+              {videoSaving ? 'Pinning…' : 'Pin Trending Video'}
+            </Button>
+          </div>
+
+          <h3 style={{ margin: '28px 0 12px', fontSize: 15, fontWeight: 700 }}>Pinned videos ({pinnedVideos.length})</h3>
+          {pinnedVideos.length === 0 ? (
+            <p style={{ color: 'var(--muted)', fontSize: 13 }}>No pinned videos yet. Paste any YouTube link above to feature it on Fraud Trends.</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {pinnedVideos.map((v) => (
+                <div key={v.id} className="admin-alert-card" style={{ alignItems: 'center' }}>
+                  <img
+                    src={v.thumbnail}
+                    alt={v.title}
+                    style={{ width: 120, height: 68, objectFit: 'cover', borderRadius: 6, flexShrink: 0 }}
+                  />
+                  <div style={{ flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
+                      <strong style={{ fontSize: 14 }}>{v.title}</strong>
+                      <span className="flag" style={{ fontSize: 11 }}>{v.category}</span>
+                      <span style={{ fontSize: 11, color: 'var(--muted)' }}>{v.channel_name}</span>
+                    </div>
+                    {v.description && <p style={{ margin: 0, fontSize: 12, color: 'var(--muted)' }}>{v.description}</p>}
+                    <a href={v.youtube_url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11, color: 'var(--blue)' }}>
+                      {v.youtube_url} ↗
+                    </a>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    style={{ color: 'var(--danger, #c0392b)', flexShrink: 0 }}
+                    onClick={() => handleRemoveVideo(v.id)}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       )}
 
