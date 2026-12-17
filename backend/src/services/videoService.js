@@ -4,7 +4,16 @@ import { config } from '../config/env.js';
 const CACHE_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
 
 let pinnedVideos = [];
-let youtubeCache = { fetchedAt: 0, query: '', items: [] };
+const youtubeCacheByQuery = new Map();
+
+function decodeHtmlEntities(str) {
+  return String(str || '')
+    .replace(/&amp;/g, '&')
+    .replace(/&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>');
+}
 
 // Hydrate admin-pinned videos from Supabase on startup
 if (isLiveSupabase && supabase) {
@@ -68,12 +77,9 @@ export class VideoService {
       : 'cyber fraud scam alert India UPI digital arrest';
 
     const now = Date.now();
-    if (
-      youtubeCache.query === query &&
-      youtubeCache.items.length > 0 &&
-      now - youtubeCache.fetchedAt < CACHE_TTL_MS
-    ) {
-      return youtubeCache.items;
+    const cached = youtubeCacheByQuery.get(query);
+    if (cached && cached.items.length > 0 && now - cached.fetchedAt < CACHE_TTL_MS) {
+      return cached.items;
     }
 
     try {
@@ -92,7 +98,7 @@ export class VideoService {
       });
 
       const res = await fetch(`https://www.googleapis.com/youtube/v3/search?${params.toString()}`);
-      if (!res.ok) return youtubeCache.items || [];
+      if (!res.ok) return cached?.items || [];
       const json = await res.json();
 
       const items = (json.items || [])
@@ -102,18 +108,18 @@ export class VideoService {
           youtube_id: it.id.videoId,
           youtube_url: `https://www.youtube.com/watch?v=${it.id.videoId}`,
           thumbnail: it.snippet?.thumbnails?.high?.url || buildThumbnail(it.id.videoId),
-          title: it.snippet?.title || 'Cyber Fraud Awareness Video',
-          channel_name: it.snippet?.channelTitle || 'YouTube',
-          description: it.snippet?.description || '',
+          title: decodeHtmlEntities(it.snippet?.title || 'Cyber Fraud Awareness Video'),
+          channel_name: decodeHtmlEntities(it.snippet?.channelTitle || 'YouTube'),
+          description: decodeHtmlEntities(it.snippet?.description || ''),
           category: category && category !== 'All' ? category : 'Trending Cyber Fraud',
           source: 'youtube',
           published_at: it.snippet?.publishedAt || null,
         }));
 
-      youtubeCache = { fetchedAt: now, query, items };
+      youtubeCacheByQuery.set(query, { fetchedAt: now, items });
       return items;
     } catch {
-      return youtubeCache.items || [];
+      return cached?.items || [];
     }
   }
 
