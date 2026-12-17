@@ -18,6 +18,7 @@ import SettingsPage from '../pages/SettingsPage';
 import AdminPage from '../pages/AdminPage';
 import ScamCheckerPage from '../pages/ScamCheckerPage';
 import SensitizationPage from '../pages/SensitizationPage';
+import LegalPage from '../pages/LegalPage';
 
 export default function AppRoutes() {
   return (
@@ -46,6 +47,7 @@ export default function AppRoutes() {
         <Route path="/trends" element={<TrendsPage />} />
         <Route path="/checker" element={<ScamCheckerPage />} />
         <Route path="/sensitization" element={<SensitizationPage />} />
+        <Route path="/legal" element={<LegalPage />} />
 
         {/* Authenticated User Routes */}
         <Route

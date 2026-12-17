@@ -145,7 +145,7 @@ export default function MyReportsPage() {
             In a production service, requests to view or delete a report would follow the platform’s documented data-handling policy. Private reports are strictly isolated to submitter sessions.
           </p>
         </div>
-        <Button variant="secondary" onClick={() => navigate('/settings')}>
+        <Button variant="secondary" onClick={() => navigate('/legal?tab=data')}>
           Review data policy
         </Button>
       </div>

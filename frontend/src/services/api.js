@@ -82,4 +82,8 @@ export const videoApi = {
   deleteAdminVideo: (id) => api.delete(`/videos/admin/${id}`),
 };
 
+export const legalApi = {
+  submitGrievance: (data) => api.post('/legal/grievance', data),
+};
+
 export default api;

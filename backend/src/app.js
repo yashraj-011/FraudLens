@@ -3,7 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import { config } from './config/env.js';
-import { isLiveSupabase } from './config/supabase.js';
+import { supabase, isLiveSupabase } from './config/supabase.js';
 import { apiLimiter } from './middleware/rateLimiter.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import incidentRoutes from './routes/incidentRoutes.js';
@@ -11,7 +11,7 @@ import statsRoutes from './routes/statsRoutes.js';
 import knowledgeRoutes from './routes/knowledgeRoutes.js';
 import sensitizationRoutes from './routes/sensitizationRoutes.js';
 import videoRoutes from './routes/videoRoutes.js';
-import { requireAuth } from './middleware/authMiddleware.js';
+import { requireAuth, requireAdmin } from './middleware/authMiddleware.js';
 import { EmailService } from './services/emailService.js';
 
 const app = express();
@@ -63,6 +63,40 @@ app.post('/api/auth/welcome', requireAuth, async (req, res, next) => {
   } catch (error) {
     next(error);
   }
+});
+
+// Grievance Redressal & Takedown / Data Erasure Requests (IT Rules 2021 / DPDP Act 2023)
+const grievanceRequests = [];
+app.post('/api/legal/grievance', async (req, res, next) => {
+  try {
+    const { request_type, target_reference, requester_email, reason } = req.body;
+    if (!requester_email?.trim() || !reason?.trim() || reason.trim().length < 10) {
+      return res.status(400).json({
+        success: false,
+        error: 'Please provide a valid email address and a clear reason (at least 10 characters).',
+      });
+    }
+    const ticket = {
+      id: `GRV-${Math.random().toString(36).substring(2, 6).toUpperCase()}-${Date.now().toString().slice(-4)}`,
+      request_type: request_type || 'Content Takedown',
+      target_reference: String(target_reference || '').trim(),
+      requester_email: requester_email.trim(),
+      reason: reason.trim(),
+      status: 'received',
+      created_at: new Date().toISOString(),
+    };
+    grievanceRequests.unshift(ticket);
+    if (isLiveSupabase && supabase) {
+      supabase.from('grievance_requests').insert([ticket]).then(() => {}).catch(() => {});
+    }
+    res.status(201).json({ success: true, data: ticket });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.get('/api/legal/grievances', requireAdmin, (req, res) => {
+  res.json({ success: true, data: grievanceRequests });
 });
 
 // Catch 404

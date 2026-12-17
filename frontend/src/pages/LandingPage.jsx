@@ -194,7 +194,12 @@ export default function LandingPage() {
         <p>
           <strong>Disclaimer:</strong> FraudLens is an independent cyber-fraud awareness and pattern-analysis platform, not an official government, police, or banking portal. All incident reports, similarity scores, and scam-checker results are generated from user-submitted reports that are not 100% verified or guaranteed to be true. This information is provided solely for awareness and pattern recognition—it does not constitute legal advice, official investigation, or proof of any allegation, and FraudLens cannot guarantee accuracy or financial recovery.
         </p>
-        <span>For urgent cyber fraud help in India, call 1930 or visit cybercrime.gov.in</span>
+        <span>
+          For urgent cyber fraud help in India, call 1930 or visit cybercrime.gov.in ·{' '}
+          <a href="/legal?tab=privacy" style={{ color: 'inherit', textDecoration: 'underline' }}>Privacy</a> ·{' '}
+          <a href="/legal?tab=terms" style={{ color: 'inherit', textDecoration: 'underline' }}>Terms</a> ·{' '}
+          <a href="/legal?tab=grievance" style={{ color: 'inherit', textDecoration: 'underline' }}>Grievance Officer</a>
+        </span>
       </footer>
     </div>
   );

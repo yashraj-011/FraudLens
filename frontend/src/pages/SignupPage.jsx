@@ -237,7 +237,9 @@ export default function SignupPage() {
           </form>
 
           <p className="auth-footer-text">
-            By creating an account you agree to FraudLens's terms of service. Your data is handled per our privacy policy.
+            By creating an account you agree to FraudLens's{' '}
+            <Link to="/legal?tab=terms">Terms of Service</Link>. Your data is handled per our{' '}
+            <Link to="/legal?tab=privacy">Privacy Policy</Link>.
           </p>
         </div>
       </div>

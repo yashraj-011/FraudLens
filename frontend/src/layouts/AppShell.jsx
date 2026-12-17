@@ -17,6 +17,7 @@ const navItems = [
   { path: '/sensitization', label: 'Digital Sensitization', key: 'nav.sensitization', icon: 'shield' },
   { path: '/reports', label: 'My Reports', key: 'nav.reports', icon: 'file' },
   { path: '/settings', label: 'Settings', key: 'nav.settings', icon: 'settings' },
+  { path: '/legal', label: 'Legal & Compliance', key: 'nav.legal', icon: 'shield' },
 ];
 
 export default function AppShell() {
