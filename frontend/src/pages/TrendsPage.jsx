@@ -124,7 +124,8 @@ export default function TrendsPage() {
 
   useEffect(() => {
     let isMounted = true;
-    Promise.allSettled([statsApi.getTrends(), statsApi.getOverview()]).then(([tRes, oRes]) => {
+    const rangeKey = range === 'This month' ? '1m' : range === 'Last 12 months' ? '12m' : '6m';
+    Promise.allSettled([statsApi.getTrends(rangeKey), statsApi.getOverview(rangeKey)]).then(([tRes, oRes]) => {
       if (!isMounted) return;
       if (tRes.status === 'fulfilled' && tRes.value?.data?.success) {
         setTrends(tRes.value.data.data);
@@ -136,7 +137,7 @@ export default function TrendsPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [range]);
 
   useEffect(() => {
     let isMounted = true;

@@ -6,10 +6,32 @@ function pct(part, total) {
   return total > 0 ? Math.round((part / total) * 100) : 0;
 }
 
+function filterByRange(incidents, range) {
+  if (!range || range === 'all') return incidents;
+  const now = new Date();
+  const cutoff = new Date(now);
+  if (range === '1m') {
+    cutoff.setDate(1);
+    cutoff.setHours(0, 0, 0, 0);
+  } else if (range === '12m') {
+    cutoff.setMonth(cutoff.getMonth() - 11, 1);
+    cutoff.setHours(0, 0, 0, 0);
+  } else {
+    cutoff.setMonth(cutoff.getMonth() - 5, 1);
+    cutoff.setHours(0, 0, 0, 0);
+  }
+  return incidents.filter((inc) => {
+    const d = new Date(inc.incident_date || inc.created_at);
+    return !Number.isNaN(d.getTime()) && d >= cutoff;
+  });
+}
+
 export class StatsController {
   static async getOverview(req, res, next) {
     try {
-      const incidents = await IncidentService.getIncidents({ limit: 1000 });
+      const range = (req.query.range || '6m').toLowerCase();
+      const allIncidents = await IncidentService.getIncidents({ limit: 1000 });
+      const incidents = req.query.range ? filterByRange(allIncidents, range) : allIncidents;
       const total = incidents.length;
 
       const financialCount = incidents.filter(
@@ -57,18 +79,31 @@ export class StatsController {
         .slice(0, 5)
         .map(([method, frequency]) => ({ method, frequency }));
 
-      // Last 6 months trend
+      // Dynamic trend buckets based on range (1m -> W1..W4, 12m -> 12 months, default -> 6 months)
       const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
       const monthly_trend = [];
-      for (let offset = 5; offset >= 0; offset--) {
-        const d = new Date(currentYear, currentMonth - offset, 1);
-        const m = d.getMonth();
-        const y = d.getFullYear();
-        const volume = incidents.filter((inc) => {
-          const idate = new Date(inc.incident_date || inc.created_at);
-          return !Number.isNaN(idate.getTime()) && idate.getMonth() === m && idate.getFullYear() === y;
-        }).length;
-        monthly_trend.push({ month: monthNames[m], volume });
+      if (range === '1m') {
+        for (let w = 1; w <= 4; w++) {
+          const volume = incidents.filter((inc) => {
+            const idate = new Date(inc.incident_date || inc.created_at);
+            if (Number.isNaN(idate.getTime())) return false;
+            const weekIdx = Math.min(4, Math.ceil(idate.getDate() / 7));
+            return idate.getMonth() === currentMonth && idate.getFullYear() === currentYear && weekIdx === w;
+          }).length;
+          monthly_trend.push({ month: `Week ${w}`, volume });
+        }
+      } else {
+        const monthsCount = range === '12m' ? 12 : 6;
+        for (let offset = monthsCount - 1; offset >= 0; offset--) {
+          const d = new Date(currentYear, currentMonth - offset, 1);
+          const m = d.getMonth();
+          const y = d.getFullYear();
+          const volume = allIncidents.filter((inc) => {
+            const idate = new Date(inc.incident_date || inc.created_at);
+            return !Number.isNaN(idate.getTime()) && idate.getMonth() === m && idate.getFullYear() === y;
+          }).length;
+          monthly_trend.push({ month: monthNames[m], volume });
+        }
       }
 
       res.json({
@@ -92,7 +127,9 @@ export class StatsController {
 
   static async getTrends(req, res, next) {
     try {
-      const incidents = await IncidentService.getIncidents({ limit: 1000 });
+      const range = (req.query.range || '6m').toLowerCase();
+      const allIncidents = await IncidentService.getIncidents({ limit: 1000 });
+      const incidents = req.query.range ? filterByRange(allIncidents, range) : allIncidents;
       const total = incidents.length;
 
       // Category bars

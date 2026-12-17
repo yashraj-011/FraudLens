@@ -56,8 +56,8 @@ export const incidentApi = {
 };
 
 export const statsApi = {
-  getOverview: () => api.get('/stats/overview'),
-  getTrends: () => api.get('/stats/trends'),
+  getOverview: (range) => api.get('/stats/overview', { params: range ? { range } : {} }),
+  getTrends: (range) => api.get('/stats/trends', { params: range ? { range } : {} }),
 };
 
 export const knowledgeApi = {
