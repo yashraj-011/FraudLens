@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader';
 import DemoNotice from '../components/common/DemoNotice';
 import Button from '../components/common/Button';
@@ -16,7 +17,7 @@ const VIDEO_CATEGORIES = [
   'Online Blackmail',
 ];
 
-function PanelHead({ title, subtitle, action }) {
+function PanelHead({ title, subtitle, action, onAction }) {
   return (
     <div className="panel-head">
       <div>
@@ -24,7 +25,7 @@ function PanelHead({ title, subtitle, action }) {
         <p>{subtitle}</p>
       </div>
       {action && (
-        <button type="button">
+        <button type="button" onClick={onAction}>
           {action}
           <Icon name="chevron" size={14} />
         </button>
@@ -46,14 +47,16 @@ function LineChart({ trendData }) {
           { month: 'Mar', volume: 0 },
         ];
 
-  const maxVol = Math.max(...data.map((d) => d.volume), 10);
-  const stepX = data.length > 1 ? 620 / (data.length - 1) : 620;
+  const rawMax = Math.max(...data.map((d) => d.volume), 1);
+  const maxVol = Math.max(Math.ceil(rawMax / 5) * 5, 5);
+  const stepX = data.length > 1 ? 580 / (data.length - 1) : 580;
   const points = data.map((d, i) => [
-    Math.round(i * stepX),
+    Math.round(20 + i * stepX),
     Math.round(190 - (d.volume / maxVol) * 165),
+    d,
   ]);
   const lineD = points.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x} ${y}`).join(' ');
-  const areaD = `${lineD} V210 H0 Z`;
+  const areaD = `${lineD} L${points[points.length - 1][0]} 190 L${points[0][0]} 190 Z`;
 
   return (
     <div className="line-chart">
@@ -74,14 +77,18 @@ function LineChart({ trendData }) {
         <path className="area" d={areaD} fill="url(#area-trends)" />
         <path className="line" d={lineD} />
         <g>
-          {points.map(([x, y], idx) => (
-            <circle key={idx} cx={x} cy={y} r="4" />
+          {points.map(([x, y, d], idx) => (
+            <circle key={idx} cx={x} cy={y} r="5">
+              <title>{`${d.month}: ${d.volume} reports`}</title>
+            </circle>
           ))}
         </g>
       </svg>
       <div className="x-labels">
         {data.map((d) => (
-          <span key={d.month}>{d.month}</span>
+          <span key={d.month} title={`${d.volume} reports`}>
+            {d.month} ({d.volume})
+          </span>
         ))}
       </div>
     </div>
@@ -113,8 +120,14 @@ function Bars({ methods }) {
 }
 
 export default function TrendsPage() {
+  const navigate = useNavigate();
   const { t } = useLanguage();
   const [range, setRange] = useState('Last 6 months');
+
+  const cycleRange = () => {
+    const order = ['Last 6 months', 'Last 12 months', 'This month'];
+    setRange(order[(order.indexOf(range) + 1) % order.length]);
+  };
   const [trends, setTrends] = useState(null);
   const [overview, setOverview] = useState(null);
   const [videoCat, setVideoCat] = useState('All');
@@ -375,22 +388,29 @@ export default function TrendsPage() {
         <section className="panel">
           <PanelHead
             title="Reports by fraud category"
-            subtitle="Live distribution from reported incidents"
+            subtitle={`Live distribution (${range.toLowerCase()})`}
             action={range}
+            onAction={cycleRange}
           />
           <div className="category-bars">
-            {categoryBars.map((item, i) => (
-              <div key={item.category}>
-                <span>
-                  <i>{i + 1}</i>
-                  {item.category}
-                </span>
-                <em>
-                  <b style={{ width: `${item.width}%` }} />
-                </em>
-                <strong>{item.count}</strong>
-              </div>
-            ))}
+            {categoryBars.length === 0 ? (
+              <p style={{ fontSize: 13, color: 'var(--muted)', margin: '12px 0' }}>
+                No reports recorded in {range.toLowerCase()}.
+              </p>
+            ) : (
+              categoryBars.map((item, i) => (
+                <div key={item.category}>
+                  <span>
+                    <i>{i + 1}</i>
+                    {item.category}
+                  </span>
+                  <em>
+                    <b style={{ width: `${item.width}%` }} />
+                  </em>
+                  <strong>{item.count}</strong>
+                </div>
+              ))
+            )}
           </div>
         </section>
 
@@ -421,8 +441,9 @@ export default function TrendsPage() {
       <section className="panel trend-large">
         <PanelHead
           title="Monthly report trends"
-          subtitle="Reported incident volume over the last 6 months"
-          action="All categories"
+          subtitle={`Reported incident volume (${range.toLowerCase()})`}
+          action="Explore patterns"
+          onAction={() => navigate('/patterns')}
         />
         <div className="chart-legend">
           <span>

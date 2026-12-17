@@ -26,6 +26,21 @@ function PanelHead({ title, subtitle, action, onAction }) {
   );
 }
 
+function getTimeGreeting() {
+  const hour = new Date().getHours();
+  if (hour >= 5 && hour < 12) return 'Good morning';
+  if (hour >= 12 && hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+const DONUT_HEX = {
+  blue: '#1668e3',
+  cyan: '#0ea5c6',
+  purple: '#7c5dfa',
+  gold: '#e69f24',
+  gray: '#94a3b8',
+};
+
 function LineChart({ trendData }) {
   const data =
     trendData && trendData.length > 0
@@ -38,14 +53,16 @@ function LineChart({ trendData }) {
           { month: 'Feb', volume: 0 },
           { month: 'Mar', volume: 0 },
         ];
-  const maxVol = Math.max(...data.map((d) => d.volume), 10);
-  const stepX = data.length > 1 ? 620 / (data.length - 1) : 620;
+  const rawMax = Math.max(...data.map((d) => d.volume), 1);
+  const maxVol = Math.max(Math.ceil(rawMax / 5) * 5, 5);
+  const stepX = data.length > 1 ? 580 / (data.length - 1) : 580;
   const points = data.map((d, i) => [
-    Math.round(i * stepX),
+    Math.round(20 + i * stepX),
     Math.round(190 - (d.volume / maxVol) * 165),
+    d,
   ]);
   const lineD = points.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x} ${y}`).join(' ');
-  const areaD = `${lineD} V210 H0 Z`;
+  const areaD = `${lineD} L${points[points.length - 1][0]} 190 L${points[0][0]} 190 Z`;
 
   return (
     <div className="line-chart">
@@ -66,14 +83,18 @@ function LineChart({ trendData }) {
         <path className="area" d={areaD} />
         <path className="line" d={lineD} />
         <g>
-          {points.map(([x, y], idx) => (
-            <circle key={idx} cx={x} cy={y} r="4" />
+          {points.map(([x, y, d], idx) => (
+            <circle key={idx} cx={x} cy={y} r="5">
+              <title>{`${d.month}: ${d.volume} reports`}</title>
+            </circle>
           ))}
         </g>
       </svg>
       <div className="x-labels">
         {data.map((d) => (
-          <span key={d.month}>{d.month}</span>
+          <span key={d.month} title={`${d.volume} reports`}>
+            {d.month} ({d.volume})
+          </span>
         ))}
       </div>
     </div>
@@ -81,31 +102,34 @@ function LineChart({ trendData }) {
 }
 
 function DonutChart({ total = '0', categories }) {
-  const legendItems =
+  const items =
     categories && categories.length > 0
-      ? categories.map((c) => [c.label, `${c.percentage}%`, c.color || 'blue'])
-      : [
-          ['Payment / UPI', '28%', 'blue'],
-          ['Investment', '22%', 'cyan'],
-          ['Phishing', '18%', 'purple'],
-          ['Shopping', '14%', 'gold'],
-          ['Other', '18%', 'gray'],
-        ];
+      ? categories
+      : [{ label: 'No reports yet', percentage: 100, color: 'gray' }];
+
+  let acc = 0;
+  const stops = items.map((c) => {
+    const start = acc;
+    acc += Number(c.percentage) || 0;
+    const hex = DONUT_HEX[c.color] || DONUT_HEX.blue;
+    return `${hex} ${start}% ${Math.min(acc, 100)}%`;
+  });
+  const gradient = `conic-gradient(${stops.join(', ')})`;
 
   return (
     <div className="donut-wrap">
-      <div className="donut">
+      <div className="donut" style={{ background: gradient }}>
         <div>
           <strong>{total}</strong>
-          <span>Total sample</span>
+          <span>Total reports</span>
         </div>
       </div>
       <div className="legend">
-        {legendItems.map(([l, v, c]) => (
-          <div key={l}>
-            <i className={c} />
-            <span>{l}</span>
-            <b>{v}</b>
+        {items.map((c) => (
+          <div key={c.label}>
+            <i className={c.color || 'blue'} />
+            <span>{c.label}</span>
+            <b>{c.percentage}%</b>
           </div>
         ))}
       </div>
@@ -177,17 +201,22 @@ export default function OverviewPage() {
     };
   }, []);
 
-  const totalReported = stats?.kpis?.total_reported || '1,247';
-  const financialFraud = stats?.kpis?.financial_fraud || '684';
-  const similarPatterns = stats?.kpis?.similar_patterns || '36';
-  const reportsThisMonth = stats?.kpis?.reports_this_month || '128';
+  const totalReported = stats?.kpis?.total_reported ?? '0';
+  const financialFraud = stats?.kpis?.financial_fraud ?? '0';
+  const similarPatterns = stats?.kpis?.similar_patterns ?? '0';
+  const reportsThisMonth = stats?.kpis?.reports_this_month ?? '0';
+
+  const totalNum = parseInt(String(totalReported).replace(/,/g, ''), 10) || 0;
+  const finNum = parseInt(String(financialFraud).replace(/,/g, ''), 10) || 0;
+  const finPct = totalNum > 0 ? Math.round((finNum / totalNum) * 100) : 0;
 
   const firstName = isAuthenticated ? (profileName?.split(' ')[0] || 'there') : 'there';
+  const greeting = getTimeGreeting();
 
   return (
     <>
       <PageHeader
-        eyebrow={`Good morning, ${firstName}`}
+        eyebrow={`${greeting}, ${firstName}`}
         title={t('overview.title', 'Fraud intelligence overview')}
         description={t('overview.desc', 'Monitor user-reported patterns and identify recurring warning signs.')}
         actions={
@@ -232,16 +261,16 @@ export default function OverviewPage() {
       {/* KPI Cards */}
       <div className="stat-grid">
         {[
-          [t('overview.kpi.total', 'Total reported incidents'), totalReported, '+12.4%', 'file'],
-          [t('overview.kpi.financial', 'Financial fraud reports'), financialFraud, '54.8% of sample', 'wallet'],
-          [t('overview.kpi.patterns', 'Similar patterns identified'), similarPatterns, '5 emerging', 'nodes'],
-          [t('overview.kpi.month', 'Reports this month'), reportsThisMonth, '+8.2%', 'chart'],
+          [t('overview.kpi.total', 'Total reported incidents'), totalReported, 'Live database total', 'file'],
+          [t('overview.kpi.financial', 'Financial fraud reports'), financialFraud, `${finPct}% of all reports`, 'wallet'],
+          [t('overview.kpi.patterns', 'Similar patterns identified'), similarPatterns, 'Active fraud categories', 'nodes'],
+          [t('overview.kpi.month', 'Reports this month'), reportsThisMonth, 'Current calendar month', 'chart'],
         ].map(([label, value, delta, icon]) => (
           <div className="stat-card" key={label}>
             <div className="stat-top">
               <span>
                 {label}
-                <small>Sample data</small>
+                <small>Live data</small>
               </span>
               <i>
                 <Icon name={icon} />
@@ -249,7 +278,7 @@ export default function OverviewPage() {
             </div>
             <strong>{value}</strong>
             <p>
-              <b>{delta}</b> vs previous sample period
+              <b>{delta}</b>
             </p>
           </div>
         ))}
@@ -320,7 +349,7 @@ export default function OverviewPage() {
             <button
               className="recent-row"
               key={item.id}
-              onClick={() => navigate('/journey')}
+              onClick={() => navigate('/journey', { state: { incident: { id: item.id, category: i === 2 ? 'Sextortion or Online Blackmail' : i === 1 ? 'Phishing' : 'Investment Scam' } } })}
               type="button"
             >
               <span className={`severity severity-${i}`}>{item.severity}</span>
