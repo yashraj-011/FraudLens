@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader';
+import Button from '../components/common/Button';
 import Icon from '../components/common/Icon';
 import { useIncidents } from '../context/IncidentContext';
 import { knowledgeApi } from '../services/api';
@@ -14,39 +16,44 @@ const categories = [
   { name: 'Identity Theft', icon: 'user' },
 ];
 
+const URGENCY_OPTS = [
+  { id: 'under2h', label: 'Just now (Under 2 hours)' },
+  { id: 'today', label: 'Today (2–24 hours)' },
+  { id: 'earlier', label: 'Earlier / Days ago' },
+];
+
 export default function SafetyPage() {
-  const { activeCategory, setActiveCategory } = useIncidents();
-  const [selectedCategory, setSelectedCategory] = useState(activeCategory || 'Investment Scam');
-  const [steps, setSteps] = useState([]);
+  const navigate = useNavigate();
+  const { activeCategory, setActiveCategory, submittedReport } = useIncidents();
+  const [selectedCategory, setSelectedCategory] = useState(
+    submittedReport?.fraud_category || activeCategory || 'UPI or Payment Fraud'
+  );
+  const [urgency, setUrgency] = useState('under2h');
+  const [playbook, setPlaybook] = useState({
+    isFinancial: true,
+    steps: [],
+    doNot: [],
+    evidenceToKeep: [],
+    officialChannels: [],
+  });
+  const [completedSteps, setCompletedSteps] = useState({});
 
   useEffect(() => {
     let isMounted = true;
     knowledgeApi
       .getSafety(selectedCategory)
       .then((res) => {
-        if (isMounted && res.data.success && res.data.data.steps) {
-          setSteps(res.data.data.steps);
+        if (isMounted && res.data?.success && res.data.data) {
+          setPlaybook({
+            isFinancial: Boolean(res.data.data.isFinancial),
+            steps: res.data.data.steps || [],
+            doNot: res.data.data.doNot || [],
+            evidenceToKeep: res.data.data.evidenceToKeep || [],
+            officialChannels: res.data.data.officialChannels || [],
+          });
         }
       })
-      .catch(() => {
-        // Fallback default
-        const isBlackmail = selectedCategory.includes('Sextortion') || selectedCategory.includes('Blackmail');
-        setSteps(
-          isBlackmail
-            ? [
-                { order: 1, title: 'Do not send money under pressure', detail: 'A payment does not guarantee that threats or demands will stop.' },
-                { order: 2, title: 'Preserve relevant records', detail: 'Keep messages, usernames, profile links, and threat details without sharing intimate media.' },
-                { order: 3, title: 'Secure your accounts', detail: 'Change compromised passwords, enable two-factor authentication, and review privacy settings.' },
-                { order: 4, title: 'Report and seek support', detail: 'Report abusive accounts to the platform and contact appropriate cybercrime authorities.' },
-              ]
-            : [
-                { order: 1, title: 'Contact your bank or payment provider', detail: 'Ask whether the payment can be paused, recalled, or flagged. Use official contact channels.', note: 'Have your transaction reference and approximate time ready—never share an OTP.' },
-                { order: 2, title: 'Preserve relevant records', detail: 'Keep transaction IDs, dates, messages, profile links, and screenshots that do not expose credentials.' },
-                { order: 3, title: 'Secure affected accounts', detail: 'Change passwords from a trusted device and enable two-factor authentication where available.' },
-                { order: 4, title: 'Report through official channels', detail: 'In India, consider helpline 1930 or the National Cyber Crime Reporting Portal (cybercrime.gov.in).' },
-              ]
-        );
-      });
+      .catch(() => {});
 
     return () => {
       isMounted = false;
@@ -58,32 +65,105 @@ export default function SafetyPage() {
     setActiveCategory(catName);
   };
 
-  const isBlackmail = selectedCategory.includes('Sextortion') || selectedCategory.includes('Blackmail');
+  const toggleStep = (order) => {
+    const key = `${selectedCategory}:${order}`;
+    setCompletedSteps((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const doneCount = playbook.steps.filter((s) => completedSteps[`${selectedCategory}:${s.order}`]).length;
+  const showGoldenHour = urgency === 'under2h' && playbook.isFinancial;
 
   return (
     <>
       <PageHeader
-        eyebrow="Actionable guidance"
+        eyebrow="Actionable crisis playbook"
         title="What should I do now?"
-        description="Choose your situation for practical, category-specific next steps."
+        description="Select your exact fraud type and timing for tailored, step-by-step emergency actions."
+        actions={
+          <Button variant="primary" onClick={() => navigate('/report')} icon="plus">
+            Report an incident
+          </Button>
+        }
       />
 
-      {/* Emergency Notice Hero */}
-      <section className="safety-hero">
-        <div>
-          <Icon name="life" size={28} />
+      {/* Golden Hour Triage Bar */}
+      <section className="panel" style={{ padding: '14px 18px', marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Icon name="alert" size={18} />
+          <strong style={{ fontSize: 13 }}>When did this happen?</strong>
         </div>
-        <span>
-          <strong>If you are in immediate danger</strong>
-          <p>
-            Prioritize your physical safety and contact local emergency services or a trusted person. FraudLens provides general guidance, not emergency response.
-          </p>
-        </span>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {URGENCY_OPTS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setUrgency(opt.id)}
+              style={{
+                padding: '6px 12px',
+                borderRadius: 999,
+                border: urgency === opt.id ? '1px solid var(--blue)' : '1px solid var(--border)',
+                background: urgency === opt.id ? '#edf5ff' : '#fff',
+                color: urgency === opt.id ? 'var(--blue)' : 'var(--ink)',
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
       </section>
+
+      {/* Golden Hour Alert Banner */}
+      {showGoldenHour ? (
+        <section
+          style={{
+            padding: '16px 20px',
+            borderRadius: 12,
+            background: '#fff0f1',
+            border: '1px solid #f5c2c7',
+            marginBottom: 18,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 14,
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ flex: 1, minWidth: 240 }}>
+            <strong style={{ color: '#c0392b', fontSize: 15, display: 'block', marginBottom: 4 }}>
+              🚨 Golden Hour Alert — Act within the first 2 hours!
+            </strong>
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--ink)', lineHeight: 1.5 }}>
+              Calling <strong>1930</strong> immediately gives banks the highest chance of freezing the suspect account before funds are moved further. Keep your 12-digit UTR / transaction ID ready.
+            </p>
+          </div>
+          <a
+            href="tel:1930"
+            className="btn btn-primary"
+            style={{ background: '#c0392b', borderColor: '#c0392b', textDecoration: 'none', whiteSpace: 'nowrap' }}
+          >
+            📞 Call 1930 Now
+          </a>
+        </section>
+      ) : (
+        <section className="safety-hero">
+          <div>
+            <Icon name="life" size={28} />
+          </div>
+          <span>
+            <strong>If you are in immediate physical danger</strong>
+            <p>
+              Prioritize your physical safety and contact local emergency services (112) or a trusted person. FraudLens provides structured guidance, not emergency response.
+            </p>
+          </span>
+        </section>
+      )}
 
       {/* Situation Picker */}
       <div className="situation-picker">
-        <label>Choose your situation</label>
+        <label>Choose your fraud situation</label>
         <div>
           {categories.map((c) => (
             <button
@@ -101,74 +181,118 @@ export default function SafetyPage() {
 
       {/* Guidance Layout */}
       <div className="safety-layout">
-        {/* Action Plan */}
+        {/* Interactive Action Plan */}
         <section className="action-plan">
           <div className="action-head">
-            <span className="tag cyan">{selectedCategory}</span>
-            <h2>Recommended actions</h2>
-            <p>Start with the first step you can safely complete.</p>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <span className="tag cyan">{selectedCategory}</span>
+              <span style={{ fontSize: 12, fontWeight: 600, color: doneCount === playbook.steps.length && playbook.steps.length > 0 ? '#1a7f4b' : 'var(--muted)' }}>
+                {doneCount} / {playbook.steps.length} steps completed
+              </span>
+            </div>
+            <h2>Tailored action plan</h2>
+            <p>Tick off each step as you complete it.</p>
           </div>
 
-          {steps.map((s, i) => (
-            <article key={s.title}>
-              <span>{i + 1}</span>
-              <div>
-                <h3>{s.title}</h3>
-                <p>{s.detail}</p>
-                {s.note && <small>{s.note}</small>}
-              </div>
-              <Icon name="check" />
-            </article>
-          ))}
+          {playbook.steps.map((s) => {
+            const checked = Boolean(completedSteps[`${selectedCategory}:${s.order}`]);
+            return (
+              <article
+                key={s.title}
+                onClick={() => toggleStep(s.order)}
+                style={{
+                  cursor: 'pointer',
+                  opacity: checked ? 0.72 : 1,
+                  borderColor: checked ? '#b7ebc9' : undefined,
+                  background: checked ? '#f6fdf8' : undefined,
+                }}
+              >
+                <span style={{ background: checked ? '#1a7f4b' : undefined, color: checked ? '#fff' : undefined }}>
+                  {checked ? '✓' : s.order}
+                </span>
+                <div>
+                  <h3 style={{ textDecoration: checked ? 'line-through' : 'none' }}>{s.title}</h3>
+                  <p>{s.detail}</p>
+                  {s.note && <small>{s.note}</small>}
+                </div>
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() => {}}
+                  aria-label={`Mark "${s.title}" done`}
+                  style={{ width: 18, height: 18, cursor: 'pointer', flexShrink: 0 }}
+                />
+              </article>
+            );
+          })}
+
+          {/* What NOT to do */}
+          {playbook.doNot.length > 0 && (
+            <div style={{ marginTop: 18, padding: '16px 18px', borderRadius: 12, background: '#fff0f1', border: '1px solid #f5c2c7' }}>
+              <strong style={{ display: 'block', color: '#c0392b', marginBottom: 8, fontSize: 14 }}>
+                ✕ What NOT to do in {selectedCategory}
+              </strong>
+              <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7, fontSize: 13, color: 'var(--ink)' }}>
+                {playbook.doNot.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </div>
+          )}
         </section>
 
-        {/* Official Channels Sidebar */}
-        <aside className="official-channels">
-          <span className="eyebrow">Official reporting channels</span>
-          <h2>India resources</h2>
-          <p>These channels are separate from FraudLens. Verify official URLs and numbers before sharing information.</p>
-
-          <a href="tel:1930" className="channel primary">
-            <Icon name="phone" />
-            <span>
-              <small>Financial cyber fraud helpline</small>
-              <strong>1930</strong>
-              <p>Consider calling promptly for recent financial fraud.</p>
-            </span>
-          </a>
-
-          <a
-            href="https://cybercrime.gov.in/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="channel"
-          >
-            <Icon name="shield" />
-            <span>
-              <small>Online reporting</small>
-              <strong>National Cyber Crime Reporting Portal</strong>
-              <p>cybercrime.gov.in</p>
-            </span>
-          </a>
-
-          <div className="channel">
-            <Icon name="user" />
-            <span>
-              <small>Platform action</small>
-              <strong>Report the abusive account</strong>
-              <p>Use the platform’s official in-app reporting flow.</p>
-            </span>
+        {/* Right Sidebar: Official Channels + Evidence Checklist */}
+        <aside className="safety-aside" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className="panel" style={{ padding: '18px 20px' }}>
+            <h3 style={{ margin: '0 0 12px', fontSize: 15 }}>Official channels for {selectedCategory}</h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {playbook.officialChannels.map((ch) => (
+                <a
+                  key={ch.name}
+                  href={ch.url || 'https://cybercrime.gov.in'}
+                  target={ch.type === 'phone' ? undefined : '_blank'}
+                  rel={ch.type === 'phone' ? undefined : 'noopener noreferrer'}
+                  style={{
+                    padding: '12px 14px',
+                    borderRadius: 10,
+                    border: ch.isPrimary ? '1px solid var(--blue)' : '1px solid var(--border)',
+                    background: ch.isPrimary ? '#edf5ff' : '#fafbfd',
+                    textDecoration: 'none',
+                    color: 'var(--ink)',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <strong style={{ fontSize: 13, color: ch.isPrimary ? 'var(--blue)' : 'var(--ink)' }}>{ch.name}</strong>
+                    <span className="flag" style={{ fontSize: 11 }}>{ch.contact}</span>
+                  </div>
+                  <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--muted)', lineHeight: 1.4 }}>{ch.description}</p>
+                </a>
+              ))}
+            </div>
           </div>
 
-          <div className="official-note">
-            <Icon name="info" />
-            <p>
-              General safety guidance is not legal advice and does not replace instructions from banks or public authorities.
+          {playbook.evidenceToKeep.length > 0 && (
+            <div className="panel" style={{ padding: '18px 20px' }}>
+              <h3 style={{ margin: '0 0 10px', fontSize: 15 }}>Evidence to preserve</h3>
+              <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7, fontSize: 13, color: 'var(--ink)' }}>
+                {playbook.evidenceToKeep.map((ev) => (
+                  <li key={ev}>{ev}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="panel" style={{ padding: '18px 20px', background: '#f8fafc' }}>
+            <h3 style={{ margin: '0 0 6px', fontSize: 14 }}>Need a formal complaint draft?</h3>
+            <p style={{ margin: '0 0 12px', fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 }}>
+              Log your incident on FraudLens to generate a structured Police &amp; Bank Complaint Dossier with applicable IT Act &amp; BNS sections.
             </p>
+            <Button variant="primary" onClick={() => navigate('/report')} style={{ width: '100%' }}>
+              Log Incident &amp; Generate Dossier
+            </Button>
           </div>
         </aside>
       </div>
     </>
   );
 }
-
