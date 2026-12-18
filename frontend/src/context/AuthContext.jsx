@@ -102,10 +102,22 @@ export function AuthProvider({ children }) {
   };
 
   const resetPassword = async (email) => {
-    const { data, error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: window.location.origin + '/reset-password',
-    });
-    return { data, error };
+    const redirectTo = window.location.origin + '/reset-password';
+    try {
+      const res = await api.post('/auth/forgot-password', { email, redirectTo });
+      if (res.data?.success) {
+        return { data: res.data.data, error: null };
+      }
+      return { data: null, error: { message: res.data?.error || 'Could not send reset email.' } };
+    } catch (err) {
+      const msg = err.response?.data?.error;
+      if (msg) {
+        return { data: null, error: { message: msg } };
+      }
+      // Fallback to Supabase client if backend route is unreachable
+      const { data, error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+      return { data, error };
+    }
   };
 
   const updatePassword = async (newPassword) => {

@@ -65,6 +65,23 @@ app.post('/api/auth/welcome', requireAuth, async (req, res, next) => {
   }
 });
 
+// Password reset email via Supabase Admin generateLink + Brevo REST API
+app.post('/api/auth/forgot-password', async (req, res, next) => {
+  try {
+    const { email, redirectTo } = req.body;
+    const result = await EmailService.sendPasswordResetEmail(
+      String(email || '').trim(),
+      redirectTo || `${config.corsOrigin}/reset-password`
+    );
+    res.json({ success: true, data: result });
+  } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({ success: false, error: error.message });
+    }
+    next(error);
+  }
+});
+
 // Grievance Redressal & Takedown / Data Erasure Requests (IT Rules 2021 / DPDP Act 2023)
 const grievanceRequests = [];
 app.post('/api/legal/grievance', async (req, res, next) => {

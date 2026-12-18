@@ -76,4 +76,75 @@ export class EmailService {
       return { sent: false, reason: 'network_error' };
     }
   }
+
+  static async sendPasswordResetEmail(email, redirectTo) {
+    if (!email) {
+      throw Object.assign(new Error('Email address is required.'), { statusCode: 400 });
+    }
+    if (!isLiveSupabase || !supabase || !config.supabaseServiceKey) {
+      throw Object.assign(new Error('Password reset service is not configured on the server.'), { statusCode: 503 });
+    }
+    if (!config.brevoApiKey) {
+      throw Object.assign(new Error('Email delivery (BREVO_API_KEY) is not configured on the server.'), { statusCode: 503 });
+    }
+
+    const { data, error } = await supabase.auth.admin.generateLink({
+      type: 'recovery',
+      email,
+      options: { redirectTo },
+    });
+
+    if (error || !data?.properties?.action_link) {
+      throw Object.assign(
+        new Error(error?.message || 'Could not generate password reset link. Check that this email is registered.'),
+        { statusCode: 400 }
+      );
+    }
+
+    const resetLink = data.properties.action_link;
+    const htmlContent = `
+      <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #102542;">
+        <h2 style="color: #1668e3; margin-top: 0;">Reset your FraudLens password</h2>
+        <p style="line-height: 1.6;">
+          We received a request to reset the password for your FraudLens account (<strong>${email}</strong>).
+        </p>
+        <p style="margin: 24px 0;">
+          <a href="${resetLink}" style="display: inline-block; padding: 12px 22px; background: #1668e3; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: 700;">
+            Reset Password
+          </a>
+        </p>
+        <p style="font-size: 12px; color: #64748b; line-height: 1.5;">
+          If the button doesn't work, copy and paste this link into your browser:<br />
+          <a href="${resetLink}" style="color: #1668e3; word-break: break-all;">${resetLink}</a>
+        </p>
+        <p style="font-size: 12px; color: #64748b;">
+          If you did not request a password reset, you can safely ignore this email.
+        </p>
+      </div>
+    `;
+
+    const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'api-key': config.brevoApiKey,
+      },
+      body: JSON.stringify({
+        sender: { name: 'FraudLens', email: config.brevoSenderEmail },
+        to: [{ email }],
+        subject: 'Reset your FraudLens password',
+        htmlContent,
+      }),
+    });
+
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => '');
+      throw Object.assign(
+        new Error(`Email delivery failed via Brevo (${res.status}). ${errBody.slice(0, 140)}`),
+        { statusCode: 502 }
+      );
+    }
+
+    return { sent: true };
+  }
 }
