@@ -388,10 +388,34 @@ export class IncidentService {
     }
   }
 
+  static async syncFromSupabase() {
+    if (!isLiveSupabase || !supabase) return;
+    try {
+      const { data, error } = await supabase
+        .from('incidents')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(500);
+      if (!error && Array.isArray(data) && data.length > 0) {
+        const dbRefs = new Set(data.map((d) => d.public_reference));
+        localIncidents = [...data, ...localIncidents.filter((l) => !dbRefs.has(l.public_reference))];
+      }
+    } catch {
+      // Keep local cache if Supabase query fails
+    }
+  }
+
   static async getAdminQueue() {
     await this.init();
+    await this.syncFromSupabase();
     return [...localIncidents]
-      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+      .sort((a, b) => {
+        // Put awaiting-review / user-submitted reports at the top, then newest first
+        const aPending = a.publication_status !== 'published' || a.verification_status === 'review_needed' ? 1 : 0;
+        const bPending = b.publication_status !== 'published' || b.verification_status === 'review_needed' ? 1 : 0;
+        if (aPending !== bPending) return bPending - aPending;
+        return new Date(b.created_at) - new Date(a.created_at);
+      })
       .map(inc => ({
         id: inc.public_reference,
         uuid: inc.id,
