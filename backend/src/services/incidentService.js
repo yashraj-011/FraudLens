@@ -250,6 +250,11 @@ export class IncidentService {
     };
   }
 
+  static async getAllForStats() {
+    await this.init();
+    return [...localIncidents];
+  }
+
   static async getIncidents(query = {}) {
     const { search, category, platform, outcome, limit = 20, session_token } = query;
 

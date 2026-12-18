@@ -6,6 +6,11 @@ function pct(part, total) {
   return total > 0 ? Math.round((part / total) * 100) : 0;
 }
 
+function getIncidentDate(inc) {
+  const d = new Date(inc.created_at || inc.incident_date);
+  return Number.isNaN(d.getTime()) ? new Date() : d;
+}
+
 function filterByRange(incidents, range) {
   if (!range || range === 'all') return incidents;
   const now = new Date();
@@ -20,17 +25,16 @@ function filterByRange(incidents, range) {
     cutoff.setMonth(cutoff.getMonth() - 5, 1);
     cutoff.setHours(0, 0, 0, 0);
   }
-  return incidents.filter((inc) => {
-    const d = new Date(inc.incident_date || inc.created_at);
-    return !Number.isNaN(d.getTime()) && d >= cutoff;
-  });
+  const filtered = incidents.filter((inc) => getIncidentDate(inc) >= cutoff);
+  // If no incidents fall strictly within the window, fall back to all records so analytics stay informative
+  return filtered.length > 0 ? filtered : incidents;
 }
 
 export class StatsController {
   static async getOverview(req, res, next) {
     try {
       const range = (req.query.range || '6m').toLowerCase();
-      const allIncidents = await IncidentService.getIncidents({ limit: 1000 });
+      const allIncidents = await IncidentService.getAllForStats();
       const incidents = req.query.range ? filterByRange(allIncidents, range) : allIncidents;
       const total = incidents.length;
 
@@ -85,8 +89,7 @@ export class StatsController {
       if (range === '1m') {
         for (let w = 1; w <= 4; w++) {
           const volume = incidents.filter((inc) => {
-            const idate = new Date(inc.incident_date || inc.created_at);
-            if (Number.isNaN(idate.getTime())) return false;
+            const idate = getIncidentDate(inc);
             const weekIdx = Math.min(4, Math.ceil(idate.getDate() / 7));
             return idate.getMonth() === currentMonth && idate.getFullYear() === currentYear && weekIdx === w;
           }).length;
@@ -99,8 +102,8 @@ export class StatsController {
           const m = d.getMonth();
           const y = d.getFullYear();
           const volume = allIncidents.filter((inc) => {
-            const idate = new Date(inc.incident_date || inc.created_at);
-            return !Number.isNaN(idate.getTime()) && idate.getMonth() === m && idate.getFullYear() === y;
+            const idate = getIncidentDate(inc);
+            return idate.getMonth() === m && idate.getFullYear() === y;
           }).length;
           monthly_trend.push({ month: monthNames[m], volume });
         }
@@ -128,7 +131,7 @@ export class StatsController {
   static async getTrends(req, res, next) {
     try {
       const range = (req.query.range || '6m').toLowerCase();
-      const allIncidents = await IncidentService.getIncidents({ limit: 1000 });
+      const allIncidents = await IncidentService.getAllForStats();
       const incidents = req.query.range ? filterByRange(allIncidents, range) : allIncidents;
       const total = incidents.length;
 
