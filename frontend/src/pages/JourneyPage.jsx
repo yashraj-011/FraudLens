@@ -177,45 +177,82 @@ export default function JourneyPage() {
         </div>
 
         {loading ? (
-          <p style={{ fontSize: 13, color: 'var(--muted)' }}>Loading journey stages…</p>
+          <p style={{ fontSize: 13, color: '#94a3b8' }}>Loading journey stages…</p>
         ) : (
           <>
-            <div className="timeline-scroll">
-              <div className="timeline">
-                {stages.map((st, idx) => {
-                  const matched = isStageInIncident(st.name);
-                  const active = idx === selectedStageIndex;
-                  return (
-                    <button
-                      type="button"
-                      key={st.stageNumber || st.name}
-                      className={`stage-node${active ? ' active' : ''}`}
-                      onClick={() => setSelectedStageIndex(idx)}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginTop: 20 }}>
+              {stages.map((st, idx) => {
+                const matched = isStageInIncident(st.name);
+                const active = idx === selectedStageIndex;
+                return (
+                  <button
+                    type="button"
+                    key={st.stageNumber || st.name}
+                    onClick={() => setSelectedStageIndex(idx)}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'flex-start',
+                      gap: 6,
+                      padding: '14px 14px',
+                      borderRadius: 12,
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                      color: '#f8fafc',
+                      background: active
+                        ? 'rgba(14, 165, 198, 0.18)'
+                        : 'rgba(255, 255, 255, 0.05)',
+                      border: active
+                        ? '2px solid #22d3ee'
+                        : matched
+                        ? '1px solid #34d399'
+                        : '1px solid rgba(255, 255, 255, 0.14)',
+                      transition: 'border-color 0.2s, background 0.2s',
+                    }}
+                  >
+                    <span
                       style={{
-                        borderColor: matched && !active ? '#1a7f4b' : undefined,
+                        fontSize: 11,
+                        fontWeight: 700,
+                        padding: '2px 8px',
+                        borderRadius: 999,
+                        background: active ? '#22d3ee' : 'rgba(255, 255, 255, 0.12)',
+                        color: active ? '#062033' : '#cbd5e1',
                       }}
                     >
-                      <span>Stage {st.stageNumber || idx + 1}</span>
-                      <strong>{st.name}</strong>
-                      <small>{st.reportsCount} report{st.reportsCount === '1' ? '' : 's'}</small>
-                      {matched && (
-                        <small style={{ color: '#1a7f4b', fontWeight: 700, display: 'block', marginTop: 2 }}>
-                          ✓ In this report
-                        </small>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+                      Stage {st.stageNumber || idx + 1}
+                    </span>
+                    <strong style={{ fontSize: 14, lineHeight: 1.35, color: '#ffffff' }}>
+                      {st.name}
+                    </strong>
+                    <small style={{ fontSize: 12, color: '#94a3b8' }}>
+                      {st.reportsCount} report{st.reportsCount === '1' ? '' : 's'}
+                    </small>
+                    {matched && (
+                      <small style={{ color: '#34d399', fontWeight: 700, fontSize: 11 }}>
+                        ✓ In this report
+                      </small>
+                    )}
+                  </button>
+                );
+              })}
             </div>
 
             {/* Active Stage Detail Card */}
             {currentStage && (
-              <div className="stage-detail" style={{ marginTop: 18 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
+              <div
+                style={{
+                  marginTop: 20,
+                  padding: '20px 22px',
+                  borderRadius: 12,
+                  background: 'rgba(255, 255, 255, 0.05)',
+                  border: '1px solid rgba(255, 255, 255, 0.12)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
                   <div>
                     <span className="flag">Stage {currentStage.stageNumber || selectedStageIndex + 1} of {stages.length}</span>
-                    <h3 style={{ margin: '8px 0 4px', fontSize: 18 }}>{currentStage.name}</h3>
+                    <h3 style={{ margin: '8px 0 4px', fontSize: 19, color: '#ffffff' }}>{currentStage.name}</h3>
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
                     <Button
@@ -235,17 +272,19 @@ export default function JourneyPage() {
                   </div>
                 </div>
 
-                <p style={{ margin: '0 0 12px', lineHeight: 1.6, fontSize: 14 }}>{currentStage.description}</p>
+                <p style={{ margin: '0 0 14px', lineHeight: 1.6, fontSize: 14, color: '#e2e8f0' }}>
+                  {currentStage.description}
+                </p>
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
-                  <div style={{ padding: '12px 14px', borderRadius: 8, background: '#fff8e6', border: '1px solid #ffe29a' }}>
-                    <strong style={{ display: 'block', fontSize: 12, color: '#7f6b48', marginBottom: 4 }}>⚠ Warning Sign</strong>
-                    <span style={{ fontSize: 13 }}>{currentStage.warningSign}</span>
+                  <div style={{ padding: '12px 14px', borderRadius: 10, background: '#fff8e6', border: '1px solid #ffe29a' }}>
+                    <strong style={{ display: 'block', fontSize: 12, color: '#92400e', marginBottom: 4 }}>⚠ Warning Sign</strong>
+                    <span style={{ fontSize: 13, color: '#102542', fontWeight: 500 }}>{currentStage.warningSign}</span>
                   </div>
                   {currentStage.action && (
-                    <div style={{ padding: '12px 14px', borderRadius: 8, background: '#eefaf3', border: '1px solid #b7ebc9' }}>
-                      <strong style={{ display: 'block', fontSize: 12, color: '#1a7f4b', marginBottom: 4 }}>✓ How to break the chain here</strong>
-                      <span style={{ fontSize: 13 }}>{currentStage.action}</span>
+                    <div style={{ padding: '12px 14px', borderRadius: 10, background: '#eefaf3', border: '1px solid #b7ebc9' }}>
+                      <strong style={{ display: 'block', fontSize: 12, color: '#166534', marginBottom: 4 }}>✓ How to break the chain here</strong>
+                      <span style={{ fontSize: 13, color: '#102542', fontWeight: 500 }}>{currentStage.action}</span>
                     </div>
                   )}
                 </div>
