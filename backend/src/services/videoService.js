@@ -166,12 +166,12 @@ export class VideoService {
 
     pinnedVideos.unshift(record);
 
-    if (isLiveSupabase && supabase) {
-      supabase
-        .from('trending_videos')
-        .insert([record])
-        .then(() => {})
-        .catch(() => {});
+    if (isLiveSupabase && supabase && process.env.NODE_ENV !== 'test') {
+      try {
+        await supabase.from('trending_videos').insert([record]);
+      } catch {
+        // Memory store remains active
+      }
     }
 
     return {
@@ -186,13 +186,12 @@ export class VideoService {
     if (idx === -1) return null;
     const [removed] = pinnedVideos.splice(idx, 1);
 
-    if (isLiveSupabase && supabase) {
-      supabase
-        .from('trending_videos')
-        .delete()
-        .eq('id', removed.id)
-        .then(() => {})
-        .catch(() => {});
+    if (isLiveSupabase && supabase && process.env.NODE_ENV !== 'test') {
+      try {
+        await supabase.from('trending_videos').delete().eq('id', removed.id);
+      } catch {
+        // Memory store remains active
+      }
     }
 
     return removed;
