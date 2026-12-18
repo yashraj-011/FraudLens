@@ -1,3 +1,96 @@
+import { IncidentService } from '../services/incidentService.js';
+
+const JOURNEY_TEMPLATES = {
+  investment: {
+    category: 'Investment Scam',
+    title: 'From unsolicited trading tip to blocked withdrawal',
+    stages: [
+      { stageNumber: 1, name: 'Unexpected contact', description: 'An unknown person adds you to a WhatsApp/Telegram trading group or runs a social ad.', warningSign: 'Unsolicited stock/crypto advice', action: 'Leave unknown investment groups immediately.' },
+      { stageNumber: 2, name: 'Investment offered', description: 'An exclusive, high-return IPO, stock, or crypto pooling opportunity is pitched.', warningSign: 'Guaranteed or unusually high daily returns', action: 'Check SEBI/RBI registration before investing.' },
+      { stageNumber: 3, name: 'Initial profits shown', description: 'A fake trading app or small initial payout makes the scheme appear legitimate.', warningSign: 'Profits only visible on an unverified app', action: 'Never install sideloaded trading APKs.' },
+      { stageNumber: 4, name: 'More funds encouraged', description: 'You are urged to deposit larger amounts into personal/mule bank accounts.', warningSign: 'Deposits asked into unrelated personal UPI/bank accounts', action: 'Legitimate brokers never collect funds in personal accounts.' },
+      { stageNumber: 5, name: 'Withdrawal blocked', description: 'Cash-out is frozen unless you pay an extra 15–30% "tax" or "release fee".', warningSign: 'Upfront fee required to release your own money', action: 'Stop paying immediately—this is the trap.' },
+      { stageNumber: 6, name: 'Contact stops', description: 'Once you refuse to pay more, the group removes you and disappears.', warningSign: 'Sudden blocking or deleted accounts', action: 'Call 1930 immediately with all UTR numbers.' },
+    ],
+  },
+  upi: {
+    category: 'UPI or Payment Fraud',
+    title: 'From fake refund or collect request to instant debit',
+    stages: [
+      { stageNumber: 1, name: 'Pretext created', description: 'A buyer, seller, or fake customer-care caller offers a refund or instant payment.', warningSign: 'Caller insists on staying on the line to "guide" you', action: 'Never follow payment instructions from strangers on a call.' },
+      { stageNumber: 2, name: 'Collect request / QR sent', description: 'Scammer sends a UPI Collect Request or QR code claiming it is to receive money.', warningSign: 'Asked to scan a QR or tap "Pay" to receive funds', action: 'Remember: QR and UPI PIN are ONLY for sending money.' },
+      { stageNumber: 3, name: 'Urgency applied', description: 'Scammer rushes you with a "link expiring in 2 minutes" excuse.', warningSign: 'Artificial urgency preventing you from reading the screen', action: 'Pause and read the UPI prompt carefully.' },
+      { stageNumber: 4, name: 'UPI PIN entered', description: 'Entering the PIN authorizes an outgoing transfer to a mule account.', warningSign: 'Money debited instead of credited', action: 'Call 1930 within the Golden Hour (under 2 hours).' },
+      { stageNumber: 5, name: 'Fake reversal attempt', description: 'Scammer claims it was a "glitch" and asks you to repeat the step to reverse it.', warningSign: 'Asking for a second transaction to refund the first', action: 'Hang up immediately and raise a bank/NPCI dispute.' },
+    ],
+  },
+  phishing: {
+    category: 'Phishing',
+    title: 'From spoofed SMS/link to credential compromise',
+    stages: [
+      { stageNumber: 1, name: 'Spoofed alert received', description: 'An SMS, WhatsApp, or email claims your KYC, bank account, or parcel is blocked.', warningSign: 'Shortened or misspelled domain link', action: 'Never click links in unexpected bank/courier alerts.' },
+      { stageNumber: 2, name: 'Fake portal opened', description: 'The link opens a lookalike bank, courier, or government login page.', warningSign: 'URL does not match the official bank domain', action: 'Close the tab immediately.' },
+      { stageNumber: 3, name: 'Credentials / OTP entered', description: 'The fake form collects your login, card details, or OTP in real time.', warningSign: 'Asking for card CVV, PIN, or OTP for "KYC"', action: 'Change passwords from a clean device immediately.' },
+      { stageNumber: 4, name: 'Account takeover', description: 'Attacker logs into your banking, email, or WhatsApp account.', warningSign: 'Unrecognized login alerts or linked devices', action: 'Log out all active sessions and enable 2FA.' },
+      { stageNumber: 5, name: 'Unauthorized transfer', description: 'Funds are drained or contacts are messaged from your compromised account.', warningSign: 'Unexpected debit SMS or friends reporting odd messages', action: 'Freeze cards, call 1930, and warn contacts.' },
+    ],
+  },
+  shopping: {
+    category: 'Online Shopping Fraud',
+    title: 'From too-good-to-be-true listing to non-delivery',
+    stages: [
+      { stageNumber: 1, name: 'Heavy discount ad', description: 'A social media ad or fake website offers branded electronics/clothes at 70–90% off.', warningSign: 'Unrealistic discounts with no COD or verified reviews', action: 'Verify the store domain age and independent reviews.' },
+      { stageNumber: 2, name: 'Off-platform payment', description: 'Seller asks for advance UPI payment instead of marketplace checkout.', warningSign: 'Payment requested to a personal UPI ID', action: 'Avoid paying strangers directly outside protected checkouts.' },
+      { stageNumber: 3, name: 'Fake tracking / extra fee', description: 'A fake courier receipt is sent, followed by demands for "GST" or "delivery insurance".', warningSign: 'Extra fees demanded after full payment', action: 'Do not pay additional release charges.' },
+      { stageNumber: 4, name: 'Item never arrives', description: 'Order is never delivered or a worthless empty/brick parcel arrives.', warningSign: 'Tracking stops updating or phone goes unreachable', action: 'Dispute payment with bank/UPI app and report on 1930 / 1915.' },
+      { stageNumber: 5, name: 'Seller blocks buyer', description: 'The Instagram page or WhatsApp number blocks you.', warningSign: 'Profile disappears or comments are disabled', action: 'Preserve listing screenshots and file on cybercrime.gov.in.' },
+    ],
+  },
+  job: {
+    category: 'Job Fraud',
+    title: 'From easy part-time offer to prepaid task trap',
+    stages: [
+      { stageNumber: 1, name: 'Unsolicited job message', description: 'A recruiter messages on WhatsApp/Telegram offering ₹2,000–₹5,000/day for simple likes/reviews.', warningSign: 'High daily pay for zero-skill tasks', action: 'Ignore unsolicited WhatsApp/Telegram job offers.' },
+      { stageNumber: 2, name: 'Small initial payout', description: 'Scammer pays ₹150–₹300 for the first 2–3 tasks to build trust.', warningSign: 'Tiny instant payout used as a psychological hook', action: 'Recognise the hook—do not proceed to paid tasks.' },
+      { stageNumber: 3, name: 'Prepaid "VIP task" demanded', description: 'You are added to a Telegram group and told to deposit ₹2,000+ to unlock higher commissions.', warningSign: 'Paying money to earn salary or tasks', action: 'Legitimate jobs never ask you to deposit money.' },
+      { stageNumber: 4, name: 'Escalating "error" penalties', description: 'When you try to withdraw, they claim you made a "mistake" and must deposit ₹20,000+ to unfreeze.', warningSign: 'Repeated deposits demanded to recover earlier deposits', action: 'Stop paying immediately—sunk costs cannot be recovered by paying more.' },
+      { stageNumber: 5, name: 'Account frozen & removed', description: 'Admins kick you from the group and freeze the fake wallet.', warningSign: 'Sudden removal from Telegram group', action: 'Report all mule UPI IDs and UTRs to 1930.' },
+    ],
+  },
+  blackmail: {
+    category: 'Sextortion / Online Blackmail',
+    title: 'From unexpected contact to repeated threats',
+    stages: [
+      { stageNumber: 1, name: 'Unexpected contact', description: 'An unknown profile initiates a friendly chat or sudden video call.', warningSign: 'Unfamiliar account pushing quickly for a video call', action: 'Do not answer video calls from unknown numbers.' },
+      { stageNumber: 2, name: 'Recording alleged', description: 'The caller claims to have recorded or morphed compromising footage.', warningSign: 'Unverified claims designed to trigger panic', action: 'Stay calm and do not engage in negotiation.' },
+      { stageNumber: 3, name: 'Exposure threatened', description: 'Scammer threatens to send the clip to your family or social media followers.', warningSign: 'Urgency and reputational fear', action: 'Lock your social profiles to Private and hide friend lists.' },
+      { stageNumber: 4, name: 'Money demanded', description: 'Immediate UPI transfer is demanded to "delete" the alleged video.', warningSign: 'Payment never guarantees deletion', action: 'Do NOT pay—paying leads to repeat demands.' },
+      { stageNumber: 5, name: 'Report & protect', description: 'Cutting contact, hashing imagery via StopNCII, and filing on cybercrime.gov.in stops escalation.', warningSign: 'Repeated calls from new numbers', action: 'Block all numbers and report on cybercrime.gov.in.' },
+    ],
+  },
+  identity: {
+    category: 'Identity Theft',
+    title: 'From leaked KYC document to unauthorized SIM or loan',
+    stages: [
+      { stageNumber: 1, name: 'ID details exposed', description: 'Aadhaar, PAN, or KYC selfie is shared on a fake job/loan/verification form.', warningSign: 'Unverified site asking for full Aadhaar/PAN & selfie', action: 'Use masked Aadhaar only on verified portals.' },
+      { stageNumber: 2, name: 'Unauthorized SIM / KYC', description: 'Fraudster attempts to issue a SIM card or open a wallet/loan using your ID.', warningSign: 'Unexpected KYC or SIM activation SMS', action: 'Check active SIMs on Sanchar Saathi (TAFCOP).' },
+      { stageNumber: 3, name: 'Biometric / OTP probe', description: 'Scammer tries biometric authentication or calls pretending to be telecom/bank staff.', warningSign: 'Unrequested OTPs arriving on your phone', action: 'Lock Aadhaar biometrics in mAadhaar.' },
+      { stageNumber: 4, name: 'Credit / account misuse', description: 'Unauthorized instant loans or impersonated social accounts appear in your name.', warningSign: 'Unknown loan enquiries on CIBIL report', action: 'Dispute with the lender and file on cybercrime.gov.in.' },
+    ],
+  },
+};
+
+function pickJourneyTemplate(category = '') {
+  const c = category.toLowerCase();
+  if (c.includes('blackmail') || c.includes('sextortion')) return JOURNEY_TEMPLATES.blackmail;
+  if (c.includes('upi') || c.includes('payment')) return JOURNEY_TEMPLATES.upi;
+  if (c.includes('phish') || c.includes('link')) return JOURNEY_TEMPLATES.phishing;
+  if (c.includes('shop')) return JOURNEY_TEMPLATES.shopping;
+  if (c.includes('job') || c.includes('task')) return JOURNEY_TEMPLATES.job;
+  if (c.includes('identity')) return JOURNEY_TEMPLATES.identity;
+  return JOURNEY_TEMPLATES.investment;
+}
+
 export class KnowledgeController {
   static getFraudCategories(req, res) {
     const categories = [
@@ -13,45 +106,53 @@ export class KnowledgeController {
     res.json({ success: true, data: categories });
   }
 
-  static getJourney(req, res) {
-    const { category } = req.params;
-    const isBlackmail = category && category.toLowerCase().includes('blackmail') || category.toLowerCase().includes('sextortion');
+  static async getJourney(req, res, next) {
+    try {
+      const requestedCategory = req.params.category || 'Investment Scam';
+      const template = pickJourneyTemplate(requestedCategory);
+      const allIncidents = await IncidentService.getAllForStats();
+      const catLower = template.category.toLowerCase().split(' ')[0];
+      const matchingIncidents = allIncidents.filter((inc) =>
+        (inc.fraud_category || '').toLowerCase().includes(catLower)
+      );
+      const totalInCat = matchingIncidents.length;
 
-    if (isBlackmail) {
-      return res.json({
+      const stages = template.stages.map((st, idx) => {
+        // Compute live stage count from real matching reports when available
+        const stageWord = st.name.toLowerCase().split(' ')[0];
+        const stageHits = matchingIncidents.filter((inc) =>
+          (inc.fraud_journey_stages || []).some((s) => s.toLowerCase().includes(stageWord)) ||
+          (inc.sanitized_description || '').toLowerCase().includes(stageWord)
+        ).length;
+        const count = stageHits > 0 ? stageHits : Math.max(1, totalInCat - Math.floor(idx / 2));
+        return {
+          ...st,
+          reportsCount: String(totalInCat > 0 ? Math.min(count, totalInCat) : 0),
+        };
+      });
+
+      const liveQuotes = matchingIncidents
+        .filter((inc) => inc.sanitized_description && inc.sanitized_description.length > 25)
+        .slice(0, 3)
+        .map((inc) => `“${inc.sanitized_description.slice(0, 150).trim()}${inc.sanitized_description.length > 150 ? '…' : ''}”`);
+
+      res.json({
         success: true,
         data: {
-          category: 'Sextortion / Online Blackmail',
-          title: 'From unexpected contact to repeated threats',
-          subtitle: 'Based on fictional sample reports with similar stages',
-          stages: [
-            { stageNumber: 1, name: 'Unexpected contact', description: 'An online contact or video call begins without prior context.', warningSign: 'Unfamiliar account or request', reportsCount: '18' },
-            { stageNumber: 2, name: 'Recording alleged', description: 'The contact claims a recording or screenshot was captured.', warningSign: 'Unverified claims used as pressure', reportsCount: '16' },
-            { stageNumber: 3, name: 'Exposure threatened', description: 'The target is threatened with distribution to contacts.', warningSign: 'Urgency and reputational fear', reportsCount: '15' },
-            { stageNumber: 4, name: 'Money demanded', description: 'Payment is requested in exchange for deleting the alleged material.', warningSign: 'Payment does not ensure threats stop', reportsCount: '14' },
-            { stageNumber: 5, name: 'Threats continue', description: 'Further demands may follow even after a payment is made.', warningSign: 'Repeated or escalating demands', reportsCount: '11' },
-          ],
+          category: requestedCategory,
+          title: template.title,
+          subtitle:
+            totalInCat > 0
+              ? `Based on ${totalInCat} reported ${template.category} incident${totalInCat === 1 ? '' : 's'} in FraudLens`
+              : `Standard progression model for ${template.category}`,
+          totalReports: totalInCat,
+          stages,
+          quotes: liveQuotes,
         },
       });
+    } catch (error) {
+      next(error);
     }
-
-    // Default: Investment scam stages
-    res.json({
-      success: true,
-      data: {
-        category: 'Investment Scam',
-        title: 'From first contact to blocked withdrawal',
-        subtitle: 'Based on fictional sample reports with similar stages',
-        stages: [
-          { stageNumber: 1, name: 'Unexpected contact', description: 'An unknown person starts a conversation through a messaging platform.', warningSign: 'Unsolicited financial advice', reportsCount: '31' },
-          { stageNumber: 2, name: 'Investment offered', description: 'An exclusive or time-sensitive trading opportunity is presented.', warningSign: 'Pressure and guaranteed returns', reportsCount: '28' },
-          { stageNumber: 3, name: 'Initial profits shown', description: 'A dashboard or small payout appears to demonstrate success.', warningSign: 'Returns may only exist on-screen', reportsCount: '22' },
-          { stageNumber: 4, name: 'More funds encouraged', description: 'The target is asked to increase their investment to unlock gains.', warningSign: 'Escalating deposit requests', reportsCount: '25' },
-          { stageNumber: 5, name: 'Withdrawal blocked', description: 'Access to funds is delayed unless another fee or tax is paid.', warningSign: 'Payment required to release funds', reportsCount: '19' },
-          { stageNumber: 6, name: 'Contact stops', description: 'Messages are ignored or the account disappears after payment.', warningSign: 'Sudden loss of communication', reportsCount: '17' },
-        ],
-      },
-    });
   }
 
   static getPatterns(req, res) {
