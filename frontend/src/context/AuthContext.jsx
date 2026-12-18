@@ -68,7 +68,10 @@ export function AuthProvider({ children }) {
       email,
       password,
       options: {
-        data: { full_name: fullName },
+        data: {
+          full_name: fullName,
+          terms_accepted_at: new Date().toISOString(),
+        },
       },
     });
     return { data, error };

@@ -13,6 +13,7 @@ export default function SignupPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -39,6 +40,7 @@ export default function SignupPage() {
     if (!fullName.trim()) return setError('Please enter your full name.');
     if (!email.trim()) return setError('Please enter your email address.');
     if (password.length < 6) return setError('Password must be at least 6 characters.');
+    if (!acceptedTerms) return setError('Please accept the Terms of Service and Privacy Policy to continue.');
 
     setLoading(true);
     const { data, error: authError } = await signUp(email.trim(), password, fullName.trim());
@@ -61,6 +63,9 @@ export default function SignupPage() {
 
   const handleGoogleSignIn = async () => {
     setError('');
+    if (!acceptedTerms) {
+      return setError('Please accept the Terms of Service and Privacy Policy before continuing with Google.');
+    }
     const { error: authError } = await signInWithGoogle();
     if (authError) setError(authError.message);
   };
@@ -149,7 +154,14 @@ export default function SignupPage() {
             </div>
           )}
 
-          <button type="button" className="auth-social-btn" onClick={handleGoogleSignIn}>
+          <button
+            type="button"
+            className="auth-social-btn"
+            onClick={handleGoogleSignIn}
+            disabled={!acceptedTerms}
+            style={{ opacity: acceptedTerms ? 1 : 0.55, cursor: acceptedTerms ? 'pointer' : 'not-allowed' }}
+            title={!acceptedTerms ? 'Accept Terms & Privacy Policy below first' : undefined}
+          >
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
               <path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615Z" fill="#4285F4"/>
               <path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18Z" fill="#34A853"/>
@@ -231,8 +243,49 @@ export default function SignupPage() {
               )}
             </label>
 
-            <Button type="submit" disabled={loading}>
-              {loading ? 'Creating account...' : 'Create account'}
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 10,
+                padding: '10px 12px',
+                borderRadius: 8,
+                background: '#f8fafc',
+                border: '1px solid var(--border)',
+                fontSize: 12,
+                lineHeight: 1.5,
+                color: 'var(--ink)',
+                cursor: 'pointer',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={acceptedTerms}
+                onChange={(e) => {
+                  setAcceptedTerms(e.target.checked);
+                  if (e.target.checked) setError('');
+                }}
+                style={{ marginTop: 3, width: 16, height: 16, flexShrink: 0, cursor: 'pointer' }}
+              />
+              <span>
+                I agree to FraudLens’s{' '}
+                <a href="/legal?tab=terms" target="_blank" rel="noopener noreferrer" className="auth-link">
+                  Terms of Service
+                </a>{' '}
+                and{' '}
+                <a href="/legal?tab=privacy" target="_blank" rel="noopener noreferrer" className="auth-link">
+                  Privacy Policy
+                </a>
+                , and understand that user-submitted reports are unverified.
+              </span>
+            </label>
+
+            <Button
+              type="submit"
+              disabled={loading || !acceptedTerms}
+              style={{ opacity: acceptedTerms ? 1 : 0.6 }}
+            >
+              {loading ? 'Creating account...' : !acceptedTerms ? '🔒 Accept terms to create account' : 'Create account'}
             </Button>
           </form>
 
