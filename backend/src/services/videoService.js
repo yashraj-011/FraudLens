@@ -68,13 +68,49 @@ function buildThumbnail(youtubeId) {
   return `https://img.youtube.com/vi/${youtubeId}/hqdefault.jpg`;
 }
 
+const FRAUD_TITLE_KEYWORDS = [
+  'scam', 'fraud', 'cyber', 'phishing', 'upi', 'otp', 'kyc', 'digital arrest',
+  'blackmail', 'sextortion', 'ponzi', 'fake', 'hack', 'impersonat', 'extortion',
+  'rbi', 'sebi', 'police', '1930', 'cybercrime', 'alert', 'warning',
+  'धोखाधड़ी', 'स्कैम', 'ठगी', 'साइबर', 'सायबर', 'फसवणूक',
+];
+
+const BLOCKED_KEYWORDS = [
+  'prank', 'comedy', 'funny', 'dance', 'song', 'music', 'vlog', 'diwali',
+  'दीपावली', 'holi', 'status', 'meme', 'movie', 'trailer', 'serial', 'roast',
+  'challenge', 'unboxing', 'minecraft', 'pubg', 'bgmi', 'free fire', '#shorts',
+];
+
+const TRUSTED_CHANNELS = [
+  'cyber dost', 'rbi', 'pib', 'cert-in', 'hindustan times', 'ndtv', 'india today',
+  'aaj tak', 'abp', 'zee news', 'moneycontrol', 'lallantop', 'dd news',
+  'times now', 'cnbc', 'wion', 'the hindu', 'indian express', 'bbc', 'mint',
+  'labour law advisor', 'finology', 'police', 'cyber cell',
+];
+
+export function isRelevantFraudVideo({ title = '', description = '', channel_name = '' }) {
+  const titleLower = String(title).toLowerCase();
+  const combined = `${titleLower} ${String(description).toLowerCase()} ${String(channel_name).toLowerCase()}`;
+
+  if (BLOCKED_KEYWORDS.some((bad) => combined.includes(bad))) {
+    return false;
+  }
+
+  return FRAUD_TITLE_KEYWORDS.some((kw) => titleLower.includes(kw));
+}
+
+function getChannelTrustScore(channelName = '') {
+  const lower = String(channelName).toLowerCase();
+  return TRUSTED_CHANNELS.some((ch) => lower.includes(ch)) ? 2 : 0;
+}
+
 export class VideoService {
   static async fetchYouTubeTrending(category = '') {
     if (!config.youtubeApiKey) return [];
 
     const query = category && category !== 'All'
-      ? `${category} scam awareness India`
-      : 'cyber fraud scam alert India UPI digital arrest';
+      ? `"${category}" cyber fraud awareness India`
+      : 'cyber fraud scam alert India "digital arrest" OR "UPI scam" OR "cybercrime"';
 
     const now = Date.now();
     const cached = youtubeCacheByQuery.get(query);
@@ -83,15 +119,16 @@ export class VideoService {
     }
 
     try {
-      const publishedAfter = new Date(now - 90 * 24 * 60 * 60 * 1000).toISOString();
+      const publishedAfter = new Date(now - 120 * 24 * 60 * 60 * 1000).toISOString();
       const params = new URLSearchParams({
         part: 'snippet',
         type: 'video',
-        order: 'viewCount',
+        videoDuration: 'medium', // 4–20 min explainers & news reports (filters out spam Shorts)
+        order: 'relevance',
         regionCode: 'IN',
         relevanceLanguage: 'en',
         safeSearch: 'strict',
-        maxResults: '6',
+        maxResults: '15',
         publishedAfter,
         q: query,
         key: config.youtubeApiKey,
@@ -101,6 +138,7 @@ export class VideoService {
       if (!res.ok) return cached?.items || [];
       const json = await res.json();
 
+      const seenChannels = new Set();
       const items = (json.items || [])
         .filter((it) => it?.id?.videoId)
         .map((it) => ({
@@ -108,13 +146,23 @@ export class VideoService {
           youtube_id: it.id.videoId,
           youtube_url: `https://www.youtube.com/watch?v=${it.id.videoId}`,
           thumbnail: it.snippet?.thumbnails?.high?.url || buildThumbnail(it.id.videoId),
-          title: decodeHtmlEntities(it.snippet?.title || 'Cyber Fraud Awareness Video'),
+          title: decodeHtmlEntities(it.snippet?.title || ''),
           channel_name: decodeHtmlEntities(it.snippet?.channelTitle || 'YouTube'),
           description: decodeHtmlEntities(it.snippet?.description || ''),
           category: category && category !== 'All' ? category : 'Trending Cyber Fraud',
           source: 'youtube',
           published_at: it.snippet?.publishedAt || null,
-        }));
+        }))
+        .filter((item) => isRelevantFraudVideo(item))
+        .sort((a, b) => getChannelTrustScore(b.channel_name) - getChannelTrustScore(a.channel_name))
+        .filter((item) => {
+          // Allow at most 1 video per channel so one spammy channel can't flood the grid
+          const chKey = item.channel_name.toLowerCase();
+          if (seenChannels.has(chKey)) return false;
+          seenChannels.add(chKey);
+          return true;
+        })
+        .slice(0, 6);
 
       youtubeCacheByQuery.set(query, { fetchedAt: now, items });
       return items;

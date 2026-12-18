@@ -1,6 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractYouTubeId, VideoService } from '../services/videoService.js';
+import { extractYouTubeId, isRelevantFraudVideo, VideoService } from '../services/videoService.js';
+
+test('VideoService: isRelevantFraudVideo accepts genuine cyber fraud videos and rejects clickbait/Shorts', () => {
+  assert.equal(
+    isRelevantFraudVideo({ title: 'Digital Arrest Scam Alert: How to Stay Safe', channel_name: 'Hindustan Times' }),
+    true
+  );
+  assert.equal(
+    isRelevantFraudVideo({ title: 'दीपावली से पहले हो जाओ सावधान #shorts #scamalert', channel_name: 'Quick Betu 360' }),
+    false
+  );
+  assert.equal(
+    isRelevantFraudVideo({ title: 'Funny Dance Prank Video', description: 'cyber fraud tag', channel_name: 'Prankster' }),
+    false
+  );
+});
 
 test('VideoService: extractYouTubeId parses standard, short, shorts, embed, and raw IDs', () => {
   assert.equal(extractYouTubeId('https://www.youtube.com/watch?v=dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
