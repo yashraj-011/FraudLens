@@ -8,7 +8,7 @@ import { useIncidents } from '../context/IncidentContext';
 
 export default function SettingsPage() {
   const navigate = useNavigate();
-  const { user, isAdmin, profileName, profileEmail, updateProfile, signOut } = useAuth();
+  const { user, isAdmin, profileName, profileEmail, updateProfile, updatePassword, signOut } = useAuth();
   const { updateProfileName } = useIncidents();
 
   const [nameInput, setNameInput] = useState(profileName);
@@ -16,6 +16,27 @@ export default function SettingsPage() {
   const [savedNotice, setSavedNotice] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [pwdStatus, setPwdStatus] = useState('');
+  const [pwdSaving, setPwdSaving] = useState(false);
+
+  const handlePasswordChange = async (e) => {
+    e.preventDefault();
+    setPwdStatus('');
+    if (newPassword.length < 6) {
+      setPwdStatus('Password must be at least 6 characters.');
+      return;
+    }
+    setPwdSaving(true);
+    const { error } = await updatePassword(newPassword);
+    setPwdSaving(false);
+    if (error) {
+      setPwdStatus(error.message);
+    } else {
+      setNewPassword('');
+      setPwdStatus('✓ Password updated successfully.');
+    }
+  };
 
   useEffect(() => {
     if (profileName) setNameInput(profileName);
@@ -96,6 +117,28 @@ export default function SettingsPage() {
 
             <Button type="submit" disabled={saving}>
               {saving ? 'Saving...' : savedNotice ? 'Preferences saved!' : 'Save preferences'}
+            </Button>
+          </form>
+
+          <hr style={{ margin: '22px 0', border: 0, borderTop: '1px solid var(--border)' }} />
+          <h3 style={{ margin: '0 0 10px', fontSize: 15 }}>Change password</h3>
+          <form onSubmit={handlePasswordChange}>
+            <label className="field" style={{ marginBottom: 12 }}>
+              <span>New password</span>
+              <input
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Enter at least 6 characters"
+              />
+            </label>
+            {pwdStatus && (
+              <p style={{ fontSize: 12, marginBottom: 10, color: pwdStatus.startsWith('✓') ? '#1a7f4b' : 'var(--danger)' }}>
+                {pwdStatus}
+              </p>
+            )}
+            <Button type="submit" variant="secondary" disabled={pwdSaving}>
+              {pwdSaving ? 'Updating...' : 'Update password'}
             </Button>
           </form>
         </section>

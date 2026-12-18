@@ -103,7 +103,14 @@ export function AuthProvider({ children }) {
 
   const resetPassword = async (email) => {
     const { data, error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: window.location.origin + '/settings',
+      redirectTo: window.location.origin + '/reset-password',
+    });
+    return { data, error };
+  };
+
+  const updatePassword = async (newPassword) => {
+    const { data, error } = await supabase.auth.updateUser({
+      password: newPassword,
     });
     return { data, error };
   };
@@ -136,6 +143,7 @@ export function AuthProvider({ children }) {
         signInWithGoogle,
         signOut,
         resetPassword,
+        updatePassword,
         updateProfile,
       }}
     >
