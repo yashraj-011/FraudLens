@@ -125,7 +125,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 /* Application shell */
 .app-shell { min-height: 100vh; display: flex; }
-.sidebar { width: 256px; position: fixed; inset: 0 auto 0 0; padding: 24px 16px; background: var(--navy-950); color: white; display: flex; flex-direction: column; z-index: 20; }
+.sidebar { width: 256px; position: fixed; inset: 0 auto 0 0; padding: 24px 16px; background: var(--navy-950); color: white; display: flex; flex-direction: column; z-index: 20; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.2) transparent; }
 .sidebar .brand { margin: 0 8px 32px; }
 .nav-section { display: flex; flex-direction: column; gap: 5px; }
 .nav-label { color: #627b99; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.2px; margin: 6px 12px 10px; }
@@ -136,7 +136,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .nav-section button.active .icon, .nav-section a.active .icon { color: #56d7e2; }
 .nav-section button b, .nav-section a b { margin-left: auto; font-size: 11px; font-weight: 700; background: var(--blue); padding: 2px 7px; border-radius: 8px; color: white; }
 .nav-bottom { margin-top: 24px; }
-.sidebar-notice { margin-top: auto; padding: 14px; display: flex; gap: 12px; border: 1px solid rgba(255,255,255,.08); border-radius: 11px; background: rgba(255,255,255,.03); color: #5fcdd7; }
+.sidebar-notice { margin-top: auto; padding: 14px; display: flex; gap: 12px; border: 1px solid rgba(255,255,255,.08); border-radius: 11px; background: rgba(255,255,255,.03); color: #5fcdd7; flex-shrink: 0; }
 .sidebar-notice div { display: flex; flex-direction: column; gap: 4px; }
 .sidebar-notice strong { color: #c4d4e6; font-size: 12px; font-weight: 600; }
 .sidebar-notice p { margin: 0; color: #768da6; font-size: 11px; line-height: 1.5; }
