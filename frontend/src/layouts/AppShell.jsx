@@ -15,7 +15,7 @@ const navItems = [
   { path: '/checker', label: 'Scam Checker', key: 'nav.checker', icon: 'search' },
   { path: '/trends', label: 'Fraud Trends', key: 'nav.trends', icon: 'chart' },
   { path: '/safety', label: 'What Should I Do Now?', key: 'nav.safety', icon: 'life' },
-  { path: '/sensitization', label: 'Digital Sensitization', key: 'nav.sensitization', icon: 'shield' },
+  { path: '/sensitization', label: 'Cyber Safety Academy', key: 'nav.sensitization', icon: 'shield' },
   { path: '/reports', label: 'My Reports', key: 'nav.reports', icon: 'file' },
   { path: '/settings', label: 'Settings', key: 'nav.settings', icon: 'settings' },
   { path: '/legal', label: 'Legal & Compliance', key: 'nav.legal', icon: 'shield' },

@@ -5,7 +5,7 @@ import Button from '../components/common/Button';
 import Icon from '../components/common/Icon';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { incidentApi, videoApi } from '../services/api';
+import { incidentApi, videoApi, sensitizationApi } from '../services/api';
 
 // ─── Toast helper ────────────────────────────────────────────────
 function useToast() {
@@ -122,7 +122,7 @@ function InspectModal({ item, onClose, onSave, onDelete, onHide }) {
 }
 
 // ─── Main AdminPage ───────────────────────────────────────────────
-const TABS = ['Moderation Queue', 'Surge Alerts', 'Audit Log', 'Trending Videos'];
+const TABS = ['Moderation Queue', 'Surge Alerts', 'Audit Log', 'Trending Videos', 'Cyber Safety Academy'];
 const STATUS_OPTS = ['All', 'Pending', 'Review needed', 'Public', 'Hidden', 'Rejected'];
 const CATEGORY_OPTS = ['All categories', 'Investment Scam', 'Online Shopping Fraud', 'Phishing', 'Identity Theft', 'Online Blackmail', 'Job Fraud', 'Loan Scam', 'Romance Scam'];
 const SEVERITY_OPTS = ['high', 'medium', 'low'];
@@ -167,6 +167,21 @@ export default function AdminPage() {
   });
   const [videoSaving, setVideoSaving] = useState(false);
 
+  // ── Cyber Safety Academy state
+  const [academyData, setAcademyData] = useState({ analytics: null, lessons: [] });
+  const [lessonForm, setLessonForm] = useState({
+    track_id: 'youth',
+    title: '',
+    topic: '',
+    objective: '',
+    content: '',
+    warning_signs: '',
+    recommended_action: '',
+    quiz_question: '',
+    quiz_correct: '',
+  });
+  const [lessonSaving, setLessonSaving] = useState(false);
+
   // ── Toast
   const { toasts, show: showToast } = useToast();
 
@@ -181,7 +196,8 @@ export default function AdminPage() {
       incidentApi.getAuditLog(),
       incidentApi.getAlerts(),
       videoApi.getTrending(),
-    ]).then(([qRes, aRes, alRes, vRes]) => {
+      sensitizationApi.getAdminOverview(),
+    ]).then(([qRes, aRes, alRes, vRes, acRes]) => {
       if (qRes.status === 'fulfilled' && qRes.value?.data?.success) {
         setQueue(qRes.value.data.data || []);
       }
@@ -194,6 +210,9 @@ export default function AdminPage() {
       if (vRes.status === 'fulfilled' && vRes.value?.data?.success) {
         setPinnedVideos(vRes.value.data.data?.pinned || []);
         setYoutubeConfigured(Boolean(vRes.value.data.data?.youtubeConfigured));
+      }
+      if (acRes.status === 'fulfilled' && acRes.value?.data?.success) {
+        setAcademyData(acRes.value.data.data || { analytics: null, lessons: [] });
       }
       setPageLoading(false);
     }).catch(() => {
@@ -330,6 +349,54 @@ export default function AdminPage() {
       showToast('Video removed');
     } catch (err) {
       showToast(`Failed: ${err.response?.data?.error || err.message}`, 'error');
+    }
+  };
+
+  // ── Cyber Safety Academy Admin helpers
+  const handleCreateLesson = async () => {
+    if (!lessonForm.title.trim() || !lessonForm.content.trim()) {
+      showToast('Lesson title and content are required', 'error');
+      return;
+    }
+    setLessonSaving(true);
+    try {
+      const res = await sensitizationApi.createAdminLesson(lessonForm);
+      if (res.data?.success) {
+        const fresh = await sensitizationApi.getAdminOverview();
+        if (fresh.data?.success) setAcademyData(fresh.data.data);
+        setLessonForm({
+          track_id: 'youth',
+          title: '',
+          topic: '',
+          objective: '',
+          content: '',
+          warning_signs: '',
+          recommended_action: '',
+          quiz_question: '',
+          quiz_correct: '',
+        });
+        showToast('New lesson published to Cyber Safety Academy');
+      }
+    } catch (err) {
+      showToast(err.response?.data?.error || 'Failed to create lesson', 'error');
+    } finally {
+      setLessonSaving(false);
+    }
+  };
+
+  const handleToggleLessonStatus = async (lesson) => {
+    const nextStatus = lesson.status === 'published' ? 'archived' : 'published';
+    try {
+      const res = await sensitizationApi.updateAdminLesson(lesson.id, nextStatus);
+      if (res.data?.success) {
+        setAcademyData((prev) => ({
+          ...prev,
+          lessons: prev.lessons.map((l) => (l.id === lesson.id ? { ...l, status: nextStatus, reviewed_at: res.data.data.reviewed_at } : l)),
+        }));
+        showToast(`Lesson ${nextStatus}`);
+      }
+    } catch (err) {
+      showToast(err.response?.data?.error || 'Failed to update lesson', 'error');
     }
   };
 
@@ -730,6 +797,140 @@ export default function AdminPage() {
               ))}
             </div>
           )}
+        </section>
+      )}
+
+      {/* ── Tab 4: Cyber Safety Academy (Lesson Manager & Analytics) */}
+      {activeTab === 4 && (
+        <section className="panel" style={{ padding: '20px 24px' }}>
+          <h3 style={{ margin: '0 0 14px', fontSize: 15, fontWeight: 700 }}>Learning Analytics</h3>
+          <div className="admin-stats" style={{ marginBottom: 22 }}>
+            <div>
+              <span>Total Lesson Completions</span>
+              <strong>{academyData.analytics?.totalCompletions ?? 0}</strong>
+            </div>
+            <div>
+              <span>Average Quiz Score</span>
+              <strong>{academyData.analytics?.avgScore ?? 0}%</strong>
+            </div>
+            <div>
+              <span>Published Lessons</span>
+              <strong>{academyData.analytics?.publishedCount ?? 0} / {academyData.analytics?.totalLessons ?? 0}</strong>
+            </div>
+            <div>
+              <span>By Path (Ch / Yo / Sr)</span>
+              <strong style={{ fontSize: 18 }}>
+                {academyData.analytics?.trackCompletions?.children ?? 0} / {academyData.analytics?.trackCompletions?.youth ?? 0} / {academyData.analytics?.trackCompletions?.seniors ?? 0}
+              </strong>
+            </div>
+          </div>
+
+          <h3 style={{ margin: '0 0 12px', fontSize: 15, fontWeight: 700 }}>Add a New Lesson</h3>
+          <div className="admin-alert-form" style={{ marginBottom: 26 }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <select
+                className="admin-select"
+                value={lessonForm.track_id}
+                onChange={(e) => setLessonForm((f) => ({ ...f, track_id: e.target.value }))}
+              >
+                <option value="children">Children Path</option>
+                <option value="youth">Youth Path</option>
+                <option value="seniors">Senior Citizens Path</option>
+              </select>
+              <input
+                className="search-input"
+                placeholder="Topic (e.g. Parcel Delivery Scam)"
+                value={lessonForm.topic}
+                onChange={(e) => setLessonForm((f) => ({ ...f, topic: e.target.value }))}
+                style={{ flex: 1, minWidth: 180 }}
+              />
+            </div>
+            <input
+              className="search-input"
+              placeholder="Lesson title *"
+              value={lessonForm.title}
+              onChange={(e) => setLessonForm((f) => ({ ...f, title: e.target.value }))}
+            />
+            <input
+              className="search-input"
+              placeholder="Learning objective (what the user will learn)"
+              value={lessonForm.objective}
+              onChange={(e) => setLessonForm((f) => ({ ...f, objective: e.target.value }))}
+            />
+            <textarea
+              rows={3}
+              placeholder="Plain-language lesson explanation *"
+              value={lessonForm.content}
+              onChange={(e) => setLessonForm((f) => ({ ...f, content: e.target.value }))}
+              style={{
+                width: '100%', padding: '10px 12px', border: '1px solid var(--border)',
+                borderRadius: 8, fontSize: 13, lineHeight: 1.6, resize: 'vertical',
+                fontFamily: 'inherit', color: 'var(--ink)', boxSizing: 'border-box',
+              }}
+            />
+            <textarea
+              rows={2}
+              placeholder="Warning signs (one per line)"
+              value={lessonForm.warning_signs}
+              onChange={(e) => setLessonForm((f) => ({ ...f, warning_signs: e.target.value }))}
+              style={{
+                width: '100%', padding: '10px 12px', border: '1px solid var(--border)',
+                borderRadius: 8, fontSize: 13, lineHeight: 1.5, resize: 'vertical',
+                fontFamily: 'inherit', color: 'var(--ink)', boxSizing: 'border-box',
+              }}
+            />
+            <input
+              className="search-input"
+              placeholder="Recommended safe action"
+              value={lessonForm.recommended_action}
+              onChange={(e) => setLessonForm((f) => ({ ...f, recommended_action: e.target.value }))}
+            />
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <input
+                className="search-input"
+                placeholder="Quiz question (optional)"
+                value={lessonForm.quiz_question}
+                onChange={(e) => setLessonForm((f) => ({ ...f, quiz_question: e.target.value }))}
+                style={{ flex: 1, minWidth: 200 }}
+              />
+              <input
+                className="search-input"
+                placeholder="Correct quiz answer (optional)"
+                value={lessonForm.quiz_correct}
+                onChange={(e) => setLessonForm((f) => ({ ...f, quiz_correct: e.target.value }))}
+                style={{ flex: 1, minWidth: 200 }}
+              />
+            </div>
+            <Button variant="primary" disabled={lessonSaving} onClick={handleCreateLesson}>
+              {lessonSaving ? 'Publishing…' : 'Publish New Lesson'}
+            </Button>
+          </div>
+
+          <h3 style={{ margin: '0 0 12px', fontSize: 15, fontWeight: 700 }}>
+            Manage Lessons ({academyData.lessons.length})
+          </h3>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {academyData.lessons.map((l) => (
+              <div key={l.id} className="admin-alert-card" style={{ alignItems: 'center' }}>
+                <div style={{ flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
+                    <strong style={{ fontSize: 14 }}>{l.title}</strong>
+                    <span className="flag" style={{ fontSize: 11 }}>{l.track_id}</span>
+                    <span className="flag" style={{ fontSize: 11, background: l.status === 'published' ? '#eefaf3' : '#f1f5f9', color: l.status === 'published' ? '#1a7f4b' : '#64748b' }}>
+                      {l.status}
+                    </span>
+                  </div>
+                  <small style={{ color: 'var(--muted)', fontSize: 12 }}>
+                    {l.topic} · {l.completions} completion{l.completions === 1 ? '' : 's'}
+                    {l.avgScore !== null ? ` · Avg score: ${l.avgScore}%` : ''} · Reviewed: {l.reviewed_at}
+                  </small>
+                </div>
+                <Button variant="secondary" onClick={() => handleToggleLessonStatus(l)}>
+                  {l.status === 'published' ? 'Archive' : 'Publish'}
+                </Button>
+              </div>
+            ))}
+          </div>
         </section>
       )}
 

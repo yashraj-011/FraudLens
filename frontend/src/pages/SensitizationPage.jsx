@@ -4,6 +4,7 @@ import Button from '../components/common/Button';
 import Icon from '../components/common/Icon';
 import { sensitizationApi } from '../services/api';
 import { useLanguage } from '../context/LanguageContext';
+import { useAuth } from '../context/AuthContext';
 
 const SCALES = { S: 0.9, M: 1, L: 1.2, XL: 1.4 };
 const VOICE_LANG = { en: 'en-IN', hi: 'hi-IN', mr: 'mr-IN' };
@@ -11,7 +12,7 @@ const VOICE_LANG = { en: 'en-IN', hi: 'hi-IN', mr: 'mr-IN' };
 const UI = {
   en: {
     eyebrow: 'Audience-aware learning',
-    title: 'Digital Sensitization',
+    title: 'Cyber Safety Academy',
     desc: 'Practical, fictional lessons and Spot-the-Scam practice for Children, Youth, and Senior Citizens.',
     notice: 'Learning-purpose notice:',
     noticeBody:
@@ -63,7 +64,7 @@ const UI = {
   },
   hi: {
     eyebrow: 'दर्शक-अनुकूल सीख',
-    title: 'डिजिटल संवेदनशीलता',
+    title: 'साइबर सुरक्षा अकादमी',
     desc: 'बच्चों, युवाओं और वरिष्ठ नागरिकों के लिए व्यावहारिक, काल्पनिक पाठ और स्कैम-पहचान अभ्यास।',
     notice: 'सीखने के उद्देश्य की सूचना:',
     noticeBody:
@@ -115,7 +116,7 @@ const UI = {
   },
   mr: {
     eyebrow: 'प्रेक्षकानुरूप शिक्षण',
-    title: 'डिजिटल संवेदनशीलता',
+    title: 'सायबर सुरक्षा अकादमी',
     desc: 'मुले, तरुण आणि ज्येष्ठ नागरिकांसाठी व्यावहारिक, काल्पनिक धडे आणि स्कॅम ओळखण्याचा सराव.',
     notice: 'शिक्षणाच्या उद्देशाची सूचना:',
     noticeBody:
@@ -169,6 +170,7 @@ const UI = {
 
 export default function SensitizationPage() {
   const { lang } = useLanguage();
+  const { profileName } = useAuth();
   const L = UI[lang] || UI.en;
 
   const [tracks, setTracks] = useState([]);
@@ -492,10 +494,47 @@ export default function SensitizationPage() {
                 <div style={{ width: `${trackPct}%`, height: '100%', background: trackPct === 100 ? '#1a7f4b' : 'var(--blue)', transition: 'width 0.3s ease' }} />
               </div>
             </div>
-            {trackPct === 100 && trackLessons.length > 0 && (
-              <span style={{ padding: '4px 10px', borderRadius: 999, background: '#eefaf3', color: '#1a7f4b', fontSize: fs(12), fontWeight: 700 }}>
-                {L.pathCompleted}
-              </span>
+            {trackPct === 100 && trackLessons.length > 0 ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ padding: '4px 10px', borderRadius: 999, background: '#eefaf3', color: '#1a7f4b', fontSize: fs(12), fontWeight: 700 }}>
+                  {L.pathCompleted}
+                </span>
+                {selectedTrack !== 'children' && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      const w = window.open('', '_blank', 'width=820,height=580');
+                      if (!w) return;
+                      w.document.write(`
+                        <html><head><title>FraudLens Cyber Safety Certificate</title></head>
+                        <body style="font-family:Georgia,serif;display:flex;align-items:center;justify-content:center;min-height:94vh;background:#f8fafc;margin:0;">
+                          <div style="border:8px double #1668e3;padding:48px 56px;max-width:680px;text-align:center;background:#fff;border-radius:12px;">
+                            <div style="letter-spacing:3px;font-size:12px;color:#1668e3;font-family:Arial,sans-serif;font-weight:700;">FRAUDLENS · CYBER SAFETY ACADEMY</div>
+                            <h1 style="margin:14px 0 6px;font-size:32px;color:#102542;">Certificate of Completion</h1>
+                            <p style="color:#64748b;font-family:Arial,sans-serif;font-size:14px;">This certifies that</p>
+                            <h2 style="font-size:28px;color:#1668e3;margin:12px 0;border-bottom:2px solid #e2e8f0;padding-bottom:8px;">${profileName || 'FraudLens Learner'}</h2>
+                            <p style="font-family:Arial,sans-serif;font-size:15px;color:#102542;line-height:1.6;">has completed the <strong>${currentTrack.name}</strong> learning path in FraudLens Cyber Safety Academy (${trackLessons.length} lessons &amp; Spot-the-Scam exercises).</p>
+                            <p style="margin-top:28px;font-family:Arial,sans-serif;font-size:12px;color:#64748b;">Issued on ${new Date().toLocaleDateString('en-IN')} · Awareness &amp; Education Certificate</p>
+                            <button onclick="window.print()" style="margin-top:20px;padding:10px 20px;background:#1668e3;color:#fff;border:0;border-radius:6px;cursor:pointer;font-family:Arial,sans-serif;">Print / Save as PDF</button>
+                          </div>
+                        </body></html>
+                      `);
+                      w.document.close();
+                    }}
+                  >
+                    🎓 Certificate
+                  </Button>
+                )}
+              </div>
+            ) : (
+              !activeLesson && trackLessons.find((l) => !completedIds.has(l.id)) && (
+                <Button
+                  variant="primary"
+                  onClick={() => openLesson(trackLessons.find((l) => !completedIds.has(l.id)).id)}
+                >
+                  Continue Learning →
+                </Button>
+              )
             )}
           </div>
         </div>

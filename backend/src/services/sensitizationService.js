@@ -426,10 +426,11 @@ export class SensitizationService {
   static getTracksAndLessons(rawLang = 'en') {
     const lang = normalizeLang(rawLang);
     const tr = TRANSLATIONS[lang];
+    const publishedLessons = LESSONS.filter((l) => (l.status || 'published') === 'published');
     return {
       language: lang,
       tracks: TRACKS.map((t) => ({ ...t, ...(tr?.tracks?.[t.id] || {}) })),
-      lessons: LESSONS.map(({ id, track_id, topic, difficulty, duration, title, objective }) => {
+      lessons: publishedLessons.map(({ id, track_id, topic, difficulty, duration, title, objective }) => {
         const x = tr?.lessons?.[id];
         return {
           id,
@@ -582,5 +583,136 @@ export class SensitizationService {
     }
 
     return { lesson_id: lessonId, ...record };
+  }
+
+  static async getAdminOverview() {
+    let allProgress = [];
+    if (isLiveSupabase && supabase) {
+      try {
+        const { data, error } = await supabase
+          .from('user_learning_progress')
+          .select('user_id, lesson_id, best_score, updated_at');
+        if (!error && Array.isArray(data)) {
+          allProgress = data;
+        }
+      } catch {
+        // Fallback to memory below
+      }
+    }
+    if (allProgress.length === 0) {
+      for (const [uid, map] of memoryProgress.entries()) {
+        for (const [lesson_id, rec] of map.entries()) {
+          allProgress.push({ user_id: uid, lesson_id, best_score: rec.best_score, updated_at: rec.updated_at });
+        }
+      }
+    }
+
+    const byLesson = {};
+    for (const p of allProgress) {
+      if (!byLesson[p.lesson_id]) byLesson[p.lesson_id] = { count: 0, totalScore: 0 };
+      byLesson[p.lesson_id].count += 1;
+      byLesson[p.lesson_id].totalScore += Number(p.best_score) || 0;
+    }
+
+    const trackCompletions = { children: 0, youth: 0, seniors: 0 };
+    const lessonSummaries = LESSONS.map((l) => {
+      const stats = byLesson[l.id] || { count: 0, totalScore: 0 };
+      if (trackCompletions[l.track_id] !== undefined) {
+        trackCompletions[l.track_id] += stats.count;
+      }
+      return {
+        id: l.id,
+        track_id: l.track_id,
+        title: l.title,
+        topic: l.topic,
+        difficulty: l.difficulty,
+        duration: l.duration,
+        source: l.source,
+        reviewed_at: l.reviewed_at,
+        status: l.status || 'published',
+        completions: stats.count,
+        avgScore: stats.count > 0 ? Math.round(stats.totalScore / stats.count) : null,
+      };
+    });
+
+    const totalCompletions = allProgress.length;
+    const avgScore = totalCompletions > 0
+      ? Math.round(allProgress.reduce((s, p) => s + (Number(p.best_score) || 0), 0) / totalCompletions)
+      : 0;
+
+    return {
+      analytics: {
+        totalCompletions,
+        avgScore,
+        publishedCount: lessonSummaries.filter((l) => l.status === 'published').length,
+        totalLessons: lessonSummaries.length,
+        trackCompletions,
+      },
+      lessons: lessonSummaries,
+    };
+  }
+
+  static createLesson(payload) {
+    const id = `custom-${Date.now().toString(36)}`;
+    const warningList = Array.isArray(payload.warning_signs)
+      ? payload.warning_signs
+      : String(payload.warning_signs || '')
+          .split('\n')
+          .map((s) => s.trim())
+          .filter(Boolean);
+
+    const quizOptions = [
+      payload.quiz_correct || 'Verify independently through official channels',
+      payload.quiz_wrong_1 || 'Click the link immediately to avoid penalty',
+      payload.quiz_wrong_2 || 'Share your OTP to confirm identity',
+    ];
+
+    const newLesson = {
+      id,
+      track_id: ['children', 'youth', 'seniors'].includes(payload.track_id) ? payload.track_id : 'youth',
+      topic: String(payload.topic || 'Cyber Safety').trim(),
+      difficulty: payload.difficulty || 'Beginner',
+      duration: payload.duration || '3 min',
+      title: String(payload.title || '').trim(),
+      objective: String(payload.objective || 'Recognise warning signs and respond safely.').trim(),
+      content: String(payload.content || '').trim(),
+      warning_signs: warningList.length > 0 ? warningList : ['Unsolicited urgent request', 'Request for OTP, PIN, or advance payment'],
+      recommended_action: String(payload.recommended_action || 'Pause, verify through official channels, and report on 1930 / cybercrime.gov.in.').trim(),
+      source: String(payload.source || 'FraudLens Admin').trim(),
+      reviewed_at: new Date().toISOString().split('T')[0],
+      status: 'published',
+      scenario: {
+        prompt: String(payload.scenario_prompt || `Fictional training example: "${payload.title}" — urgent message asking for immediate payment or OTP.`).trim(),
+        options: [
+          { id: 'c1', text: 'Creates urgency to make you act without checking', isClue: true },
+          { id: 'c2', text: 'Asks for sensitive details or payment via an unverified channel', isClue: true },
+          { id: 'c3', text: 'Uses a polite greeting', isClue: false },
+        ],
+        explanation: String(payload.scenario_explanation || 'Scammers rely on urgency and unverified requests. Always verify independently.').trim(),
+      },
+      quiz: {
+        question: String(payload.quiz_question || 'What is the safest response in this situation?').trim(),
+        options: quizOptions,
+        correct_answer: quizOptions[0],
+        explanation: String(payload.quiz_explanation || 'Always pause and verify through official channels before acting.').trim(),
+      },
+    };
+
+    LESSONS.push(newLesson);
+    return newLesson;
+  }
+
+  static updateLessonStatus(lessonId, status) {
+    const lesson = LESSONS.find((l) => l.id === lessonId);
+    if (!lesson) return null;
+    if (status === 'published' || status === 'archived') {
+      lesson.status = status;
+    }
+    lesson.reviewed_at = new Date().toISOString().split('T')[0];
+    return {
+      id: lesson.id,
+      status: lesson.status,
+      reviewed_at: lesson.reviewed_at,
+    };
   }
 }

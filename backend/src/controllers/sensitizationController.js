@@ -68,4 +68,30 @@ export class SensitizationController {
       next(error);
     }
   }
+
+  static async getAdminOverview(req, res, next) {
+    try {
+      const data = await SensitizationService.getAdminOverview();
+      res.json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static createAdminLesson(req, res) {
+    const { title, content } = req.body;
+    if (!title?.trim() || !content?.trim()) {
+      return res.status(400).json({ success: false, error: 'Lesson title and content are required.' });
+    }
+    const lesson = SensitizationService.createLesson(req.body);
+    res.status(201).json({ success: true, data: lesson });
+  }
+
+  static updateAdminLesson(req, res) {
+    const updated = SensitizationService.updateLessonStatus(req.params.id, req.body.status);
+    if (!updated) {
+      return res.status(404).json({ success: false, error: 'Lesson not found.' });
+    }
+    res.json({ success: true, data: updated });
+  }
 }

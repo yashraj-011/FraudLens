@@ -74,6 +74,9 @@ export const sensitizationApi = {
   saveProgress: (lesson_id, score) => api.post('/sensitization/progress', { lesson_id, score }),
   getChecklist: () => api.get('/sensitization/checklist'),
   saveChecklistItem: (item_id, checked) => api.post('/sensitization/checklist', { item_id, checked }),
+  getAdminOverview: () => api.get('/sensitization/admin/overview'),
+  createAdminLesson: (data) => api.post('/sensitization/admin/lessons', data),
+  updateAdminLesson: (id, status) => api.patch(`/sensitization/admin/lessons/${id}`, { status }),
 };
 
 export const videoApi = {
