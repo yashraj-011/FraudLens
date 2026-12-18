@@ -283,18 +283,40 @@ export default function ReportPage() {
             ['Describe incident', 'Tell us what happened'],
             ['Privacy settings', 'Control what is shared'],
             ['Confirmation', 'Review next steps'],
-          ].map(([label, sub], i) => (
-            <div
-              className={`${step === i + 1 ? 'current' : ''} ${step > i + 1 ? 'done' : ''}`}
-              key={label}
-            >
-              <span>{step > i + 1 ? <Icon name="check" size={15} /> : i + 1}</span>
-              <div>
-                <strong>{label}</strong>
-                <small>{sub}</small>
+          ].map(([label, sub], i) => {
+            const canJumpBack = step > i + 1;
+            return (
+              <div
+                className={`${step === i + 1 ? 'current' : ''} ${canJumpBack ? 'done' : ''}`}
+                key={label}
+                role={canJumpBack ? 'button' : undefined}
+                tabIndex={canJumpBack ? 0 : undefined}
+                onClick={() => {
+                  if (canJumpBack) {
+                    setError('');
+                    setStep(i + 1);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (canJumpBack && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    setError('');
+                    setStep(i + 1);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }
+                }}
+                style={{ cursor: canJumpBack ? 'pointer' : 'default' }}
+                title={canJumpBack ? `Go back to ${label}` : undefined}
+              >
+                <span>{canJumpBack ? <Icon name="check" size={15} /> : i + 1}</span>
+                <div>
+                  <strong>{label}</strong>
+                  <small>{sub}</small>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
 
           <div className="safe-note">
             <Icon name="lock" />
@@ -340,7 +362,29 @@ export default function ReportPage() {
           {step === 2 && (
             <>
               <div className="form-head">
-                <span>Step 2 of 4 · {category}</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <span>Step 2 of 4 · {category}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError('');
+                      setStep(1);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    style={{
+                      border: '1px solid var(--border)',
+                      background: '#f8fafc',
+                      color: 'var(--blue)',
+                      borderRadius: 8,
+                      padding: '5px 10px',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    ← Change category
+                  </button>
+                </div>
                 <h2>Tell us what happened</h2>
                 <p>Focus on the sequence of events. Avoid names, account details, or other sensitive information.</p>
               </div>
@@ -540,8 +584,16 @@ export default function ReportPage() {
           {/* Form Footer */}
           <div className="form-footer">
             {step > 1 ? (
-              <Button variant="secondary" onClick={() => setStep(step - 1)}>
-                Back
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setError('');
+                  setStep((prev) => Math.max(1, prev - 1));
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              >
+                ← Back
               </Button>
             ) : (
               <span />
