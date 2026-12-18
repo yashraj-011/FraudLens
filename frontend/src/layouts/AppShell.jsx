@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Brand from '../components/common/Brand';
 import Icon from '../components/common/Icon';
 import { useAuth } from '../context/AuthContext';
@@ -27,12 +27,28 @@ export default function AppShell() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [alerts, setAlerts] = useState([]);
   const [pendingAdminCount, setPendingAdminCount] = useState(0);
+  const [consentChecked, setConsentChecked] = useState(false);
+  const [consentSaving, setConsentSaving] = useState(false);
   const notifRef = useRef(null);
 
-  const { user, isAuthenticated, isAdmin, profileName: authName, profileEmail, signOut } = useAuth();
+  const { user, isAuthenticated, isAdmin, profileName: authName, profileEmail, updateProfile, signOut } = useAuth();
   const { profileName: fallbackName, activeMatches, submittedReport, userReports, selectReport } = useIncidents();
   const { lang, setLang, t, languages } = useLanguage();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const needsTermsConsent =
+    isAuthenticated &&
+    Boolean(user) &&
+    !user.user_metadata?.terms_accepted_at &&
+    location.pathname !== '/legal';
+
+  const handleAcceptTerms = async () => {
+    if (!consentChecked) return;
+    setConsentSaving(true);
+    await updateProfile({ terms_accepted_at: new Date().toISOString() });
+    setConsentSaving(false);
+  };
 
   const readStorageKey = `fraudlens_read_notifs_${user?.id || 'guest'}`;
   const [readIds, setReadIds] = useState(() => {
@@ -424,6 +440,95 @@ export default function AppShell() {
           <Outlet />
         </main>
       </div>
+
+      {/* One-time Terms & Privacy Consent Modal for first-time OAuth / unconsented users */}
+      {needsTermsConsent && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9999,
+            background: 'rgba(10, 20, 38, 0.72)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+        >
+          <div
+            style={{
+              background: '#fff',
+              borderRadius: 14,
+              maxWidth: 460,
+              width: '100%',
+              boxShadow: '0 24px 60px rgba(0, 0, 0, 0.3)',
+              overflow: 'hidden',
+            }}
+          >
+            <div style={{ padding: '18px 22px', borderBottom: '1px solid var(--border)' }}>
+              <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: 'var(--ink)' }}>
+                Welcome to FraudLens
+              </h2>
+              <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--muted)' }}>
+                Before continuing, please review and accept our Terms and Privacy Policy.
+              </p>
+            </div>
+            <div style={{ padding: '18px 22px' }}>
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: 10,
+                  padding: '12px 14px',
+                  borderRadius: 10,
+                  background: '#f8fafc',
+                  border: '1px solid var(--border)',
+                  fontSize: 13,
+                  lineHeight: 1.5,
+                  color: 'var(--ink)',
+                  cursor: 'pointer',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={consentChecked}
+                  onChange={(e) => setConsentChecked(e.target.checked)}
+                  style={{ marginTop: 3, width: 16, height: 16, flexShrink: 0, cursor: 'pointer' }}
+                />
+                <span>
+                  I agree to FraudLens's{' '}
+                  <a href="/legal?tab=terms" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--blue)', fontWeight: 600 }}>
+                    Terms of Service
+                  </a>{' '}
+                  and{' '}
+                  <a href="/legal?tab=privacy" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--blue)', fontWeight: 600 }}>
+                    Privacy Policy
+                  </a>
+                </span>
+              </label>
+            </div>
+            <div style={{ padding: '14px 22px', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', gap: 10 }}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={handleSignOut}
+                disabled={consentSaving}
+              >
+                Sign out
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={handleAcceptTerms}
+                disabled={!consentChecked || consentSaving}
+                style={{ opacity: consentChecked ? 1 : 0.6 }}
+              >
+                {consentSaving ? 'Saving…' : 'Accept & Continue'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
