@@ -268,7 +268,7 @@ export default function SignupPage() {
                 style={{ marginTop: 3, width: 16, height: 16, flexShrink: 0, cursor: 'pointer' }}
               />
               <span>
-                I agree to FraudLens’s{' '}
+                I agree to FraudLens's{' '}
                 <a href="/legal?tab=terms" target="_blank" rel="noopener noreferrer" className="auth-link">
                   Terms of Service
                 </a>{' '}
@@ -276,7 +276,6 @@ export default function SignupPage() {
                 <a href="/legal?tab=privacy" target="_blank" rel="noopener noreferrer" className="auth-link">
                   Privacy Policy
                 </a>
-                , and understand that user-submitted reports are unverified.
               </span>
             </label>
 
