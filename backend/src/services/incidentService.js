@@ -82,7 +82,14 @@ function generatePublicReference() {
 export class IncidentService {
   static async createIncident(data) {
     const publicRef = generatePublicReference();
-    const fullNarrative = `${data.title}. ${data.description || ''} ${data.start_description || ''} ${data.progression_description || ''} ${data.conclusion_description || ''}`.trim();
+    const stageText = [data.start_description, data.progression_description, data.conclusion_description]
+      .map((s) => (s || '').trim())
+      .filter(Boolean)
+      .join(' ');
+    const baseDesc = (data.description || '').trim();
+    const fullNarrative = baseDesc
+      ? (stageText && !baseDesc.includes(stageText) ? `${baseDesc} ${stageText}` : baseDesc)
+      : [data.title, stageText].filter(Boolean).join('. ').trim();
     const sanitizedDescription = sanitizeText(fullNarrative);
     const sensitivity = detectSensitiveContent(fullNarrative);
 

@@ -75,7 +75,7 @@ export default function ReportPage() {
   const [step, setStep] = useState(1);
   const [category, setCategory] = useState('Investment Scam');
   const [title, setTitle] = useState('');
-  const [approxDate, setApproxDate] = useState('2025-03-08');
+  const [approxDate, setApproxDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [platform, setPlatform] = useState('WhatsApp');
   const [lossRange, setLossRange] = useState('');
   const [startDesc, setStartDesc] = useState('');
@@ -140,7 +140,7 @@ export default function ReportPage() {
       platform: platform,
       contact_channel: platform,
       loss_range: lossRange || 'None',
-      description: `${title}. ${startDesc} ${progDesc} ${conclDesc}`.trim() || 'No detailed narrative provided.',
+      description: [startDesc, progDesc, conclDesc].map((s) => s.trim()).filter(Boolean).join(' ') || title || 'No detailed narrative provided.',
       start_description: startDesc,
       progression_description: progDesc,
       conclusion_description: conclDesc,
