@@ -14,6 +14,7 @@ const navItems = [
   { path: '/matches', label: 'Similar Incidents', key: 'nav.matches', icon: 'match', dynamicBadge: true },
   { path: '/checker', label: 'Scam Checker', key: 'nav.checker', icon: 'search' },
   { path: '/trends', label: 'Fraud Trends', key: 'nav.trends', icon: 'chart' },
+  { path: '/radar', label: 'India Scam Radar', key: 'nav.radar', icon: 'radar', pillBadge: 'LIVE' },
   { path: '/safety', label: 'What Should I Do Now?', key: 'nav.safety', icon: 'life' },
   { path: '/sensitization', label: 'Cyber Safety Academy', key: 'nav.sensitization', icon: 'shield' },
   { path: '/reports', label: 'My Reports', key: 'nav.reports', icon: 'file' },
@@ -195,7 +196,7 @@ export default function AppShell() {
 
         <div className="nav-section">
           <span className="nav-label">Workspace</span>
-          {navItems.slice(0, 6).map((item) => (
+          {navItems.slice(0, 7).map((item) => (
             <NavLink
               key={item.path}
               to={item.path}
@@ -205,13 +206,18 @@ export default function AppShell() {
               <Icon name={item.icon} />
               <span>{t(item.key, item.label)}</span>
               {item.dynamicBadge && matchesBadgeCount > 0 && <b>{matchesBadgeCount}</b>}
+              {item.pillBadge && (
+                <b style={{ background: '#dc2626', color: '#fff', fontSize: 9.5, letterSpacing: '0.04em' }}>
+                  {item.pillBadge}
+                </b>
+              )}
             </NavLink>
           ))}
         </div>
 
         <div className="nav-section nav-bottom">
           <span className="nav-label">Account</span>
-          {navItems.slice(6).map((item) => (
+          {navItems.slice(7).map((item) => (
             <NavLink
               key={item.path}
               to={item.path}

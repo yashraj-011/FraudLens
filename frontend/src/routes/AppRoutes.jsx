@@ -20,6 +20,7 @@ import AdminPage from '../pages/AdminPage';
 import ScamCheckerPage from '../pages/ScamCheckerPage';
 import SensitizationPage from '../pages/SensitizationPage';
 import LegalPage from '../pages/LegalPage';
+import ScamRadarPage from '../pages/ScamRadarPage';
 
 export default function AppRoutes() {
   return (
@@ -47,6 +48,7 @@ export default function AppRoutes() {
         <Route path="/patterns" element={<PatternsPage />} />
         <Route path="/safety" element={<SafetyPage />} />
         <Route path="/trends" element={<TrendsPage />} />
+        <Route path="/radar" element={<ScamRadarPage />} />
         <Route path="/checker" element={<ScamCheckerPage />} />
         <Route path="/sensitization" element={<SensitizationPage />} />
         <Route path="/legal" element={<LegalPage />} />

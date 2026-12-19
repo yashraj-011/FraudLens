@@ -11,6 +11,7 @@ import statsRoutes from './routes/statsRoutes.js';
 import knowledgeRoutes from './routes/knowledgeRoutes.js';
 import sensitizationRoutes from './routes/sensitizationRoutes.js';
 import videoRoutes from './routes/videoRoutes.js';
+import radarRoutes from './routes/radarRoutes.js';
 import { requireAuth, requireAdmin } from './middleware/authMiddleware.js';
 import { EmailService } from './services/emailService.js';
 
@@ -54,6 +55,7 @@ app.use('/api/stats', statsRoutes);
 app.use('/api/knowledge-base', knowledgeRoutes);
 app.use('/api/sensitization', sensitizationRoutes);
 app.use('/api/videos', videoRoutes);
+app.use('/api/radar', radarRoutes);
 
 // First-time login welcome email (sent once per user via Brevo)
 app.post('/api/auth/welcome', requireAuth, async (req, res, next) => {

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader';
 import Button from '../components/common/Button';
 import Icon from '../components/common/Icon';
@@ -68,8 +68,36 @@ function CheckQuestions({ items, answers, onAnswerChange }) {
   );
 }
 
+const INDIAN_CITIES = [
+  { city: 'Delhi NCR', state: 'Delhi' },
+  { city: 'Mumbai', state: 'Maharashtra' },
+  { city: 'Pune', state: 'Maharashtra' },
+  { city: 'Bengaluru', state: 'Karnataka' },
+  { city: 'Hyderabad', state: 'Telangana' },
+  { city: 'Chennai', state: 'Tamil Nadu' },
+  { city: 'Kolkata', state: 'West Bengal' },
+  { city: 'Ahmedabad', state: 'Gujarat' },
+  { city: 'Jaipur', state: 'Rajasthan' },
+  { city: 'Lucknow', state: 'Uttar Pradesh' },
+  { city: 'Surat', state: 'Gujarat' },
+  { city: 'Nagpur', state: 'Maharashtra' },
+  { city: 'Indore', state: 'Madhya Pradesh' },
+  { city: 'Bhopal', state: 'Madhya Pradesh' },
+  { city: 'Kochi', state: 'Kerala' },
+  { city: 'Coimbatore', state: 'Tamil Nadu' },
+  { city: 'Chandigarh', state: 'Chandigarh' },
+  { city: 'Patna', state: 'Bihar' },
+  { city: 'Visakhapatnam', state: 'Andhra Pradesh' },
+  { city: 'Guwahati', state: 'Assam' },
+  { city: 'Bhubaneswar', state: 'Odisha' },
+  { city: 'Dehradun', state: 'Uttarakhand' },
+  { city: 'Ranchi', state: 'Jharkhand' },
+  { city: 'Srinagar', state: 'Jammu & Kashmir' },
+];
+
 export default function ReportPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { addReport, submittedReport } = useIncidents();
 
   const [step, setStep] = useState(1);
@@ -77,6 +105,7 @@ export default function ReportPage() {
   const [title, setTitle] = useState('');
   const [approxDate, setApproxDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [platform, setPlatform] = useState('WhatsApp');
+  const [city, setCity] = useState(() => searchParams.get('city') || '');
   const [lossRange, setLossRange] = useState('');
   const [startDesc, setStartDesc] = useState('');
   const [progDesc, setProgDesc] = useState('');
@@ -133,12 +162,15 @@ export default function ReportPage() {
     if (questionAnswers['Was a withdrawal delayed or blocked?'] === 'Yes') mappedQuestions.withdrawal_blocked = 'Yes';
     if (questionAnswers['Was urgency or pressure used?'] === 'Yes') mappedQuestions.urgency = 'Yes';
 
+    const matchedCity = INDIAN_CITIES.find((c) => c.city === city);
     const payload = {
       title: title.trim(),
       fraud_category: category,
       incident_date: approxDate,
       platform: platform,
       contact_channel: platform,
+      city: city || null,
+      state: matchedCity?.state || null,
       loss_range: lossRange || 'None',
       description: [startDesc, progDesc, conclDesc].map((s) => s.trim()).filter(Boolean).join(' ') || title || 'No detailed narrative provided.',
       start_description: startDesc,
@@ -419,6 +451,20 @@ export default function ReportPage() {
                   </select>
                 </Field>
 
+                <Field label="City / Region (optional)" hint="Helps power India's live City Scam Radar">
+                  <select
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                  >
+                    <option value="">Prefer not to say / Other</option>
+                    {INDIAN_CITIES.map((c) => (
+                      <option key={c.city} value={c.city}>
+                        {c.city}, {c.state}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+
                 <Field
                   label="Approximate financial loss (optional)"
                   hint="Do not enter bank or transaction details"
@@ -608,8 +654,8 @@ export default function ReportPage() {
                 {isSubmitting
                   ? 'Analyzing patterns...'
                   : step === 3
-                  ? 'Submit report & analyze'
-                  : 'Continue'}
+                    ? 'Submit report & analyze'
+                    : 'Continue'}
               </Button>
             </div>
           </div>

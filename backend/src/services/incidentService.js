@@ -122,6 +122,8 @@ export class IncidentService {
       fraud_journey_stages: [...new Set(stages)],
       warning_signs: [...new Set(warningSigns)],
       actions_taken: data.actions_taken || '',
+      city: data.city ? String(data.city).trim().slice(0, 100) : null,
+      state: data.state ? String(data.state).trim().slice(0, 100) : null,
       source_type: 'user_report',
       verification_status: sensitivity.hasSensitiveData ? 'review_needed' : 'screened',
       publication_status: data.consent_to_share ? 'pending_moderation' : 'private',
@@ -135,7 +137,15 @@ export class IncidentService {
     if (isLiveSupabase && supabase) {
       try {
         const { error } = await supabase.from('incidents').insert([incidentRecord]);
-        if (error) console.error('[Supabase Insert Error]:', error.message);
+        if (error) {
+          if (error.message && (error.message.includes('city') || error.message.includes('state'))) {
+            const { city, state, ...fallbackRecord } = incidentRecord;
+            const retry = await supabase.from('incidents').insert([fallbackRecord]);
+            if (retry.error) console.error('[Supabase Insert Error]:', retry.error.message);
+          } else {
+            console.error('[Supabase Insert Error]:', error.message);
+          }
+        }
       } catch (e) {
         console.error('[Supabase Exception]:', e.message);
       }

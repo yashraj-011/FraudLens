@@ -160,6 +160,14 @@ const iconPaths = {
       <line x1="6" y1="6" x2="18" y2="18" />
     </>
   ),
+  radar: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="5" />
+      <circle cx="12" cy="12" r="1.5" />
+      <path d="M12 12 18.4 5.6" />
+    </>
+  ),
 };
 
 export default function Icon({ name, size = 20, className = 'icon' }) {

@@ -614,3 +614,35 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .match-callout { flex-wrap: wrap; }
   .match-callout .btn { width: 100%; }
 }
+
+/* India Scam Radar responsive split & Leaflet custom markers */
+.fraudlens-map-pin,
+.fraudlens-gps-dot {
+  background: transparent;
+  border: none;
+}
+
+@media (max-width: 960px) {
+  .radar-split-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* Dark Radar theme applied only to map tiles so pins, labels & popups stay crisp */
+.leaflet-dark-radar {
+  background: #0b1628 !important;
+}
+
+.leaflet-dark-radar .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(195deg) brightness(90%) contrast(94%) saturate(85%);
+}
+
+.leaflet-dark-radar .leaflet-control-zoom a {
+  background: #0f172a;
+  color: #e2e8f0;
+  border-color: #334155;
+}
+
+.leaflet-dark-radar .leaflet-control-zoom a:hover {
+  background: #1e293b;
+}

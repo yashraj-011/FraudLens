@@ -89,4 +89,12 @@ export const legalApi = {
   submitGrievance: (data) => api.post('/legal/grievance', data),
 };
 
+export const radarApi = {
+  getSummary: (params) => api.get('/radar/summary', { params }),
+  getCities: () => api.get('/radar/cities'),
+  getNearby: (params) => api.get('/radar/nearby', { params }),
+  geocodePlace: (q) => api.get('/radar/geocode', { params: { q } }),
+  pingCity: (data) => api.post('/radar/ping', data),
+};
+
 export default api;
