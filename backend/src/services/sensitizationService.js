@@ -30,6 +30,22 @@ const TRACKS = [
     badge: 'Plain Language · Audio Ready',
     safeguard: 'Step-by-step guidance with adjustable text size and audio read-aloud.',
   },
+  {
+    id: 'citizens',
+    name: 'Normal Citizens',
+    audience_group: 'General Public & Everyday Adults',
+    description: 'Protect daily digital life: UPI/QR traps, fake electricity & parcel SMS, Digital Arrest calls, and illegal loan apps.',
+    badge: 'Everyday Safety · All Adults',
+    safeguard: 'Practical real-world scenarios for working professionals, families, and everyday mobile users.',
+  },
+  {
+    id: 'women',
+    name: 'Women',
+    audience_group: 'Women Safety & Digital Protection',
+    description: 'Defend against online harassment, cyberstalking, AI morphed/deepfake images, matrimonial & sextortion traps, and fake WFH jobs.',
+    badge: 'Privacy & Rights · 181 / 1930',
+    safeguard: 'Includes anonymous reporting guidance for cybercrime.gov.in (Women/Child portal) and NCW 7827-170-170.',
+  },
 ];
 
 const LESSONS = [
@@ -399,6 +415,247 @@ const LESSONS = [
       explanation: 'Always pause and verify directly with your family member on their saved phone number.',
     },
   },
+
+  // ─── NORMAL CITIZENS ─────────────────────────────────────────
+  {
+    id: 'ct-upi-qr-safety',
+    track_id: 'citizens',
+    topic: 'UPI & QR Code Safety',
+    difficulty: 'Beginner',
+    duration: '3 min',
+    title: 'Spotting UPI Collect & Fake QR Payment Traps',
+    objective: 'Understand why scanning a QR code or entering a UPI PIN can only debit money, never credit it.',
+    content:
+      'Many everyday citizens lose money on classifieds (OLX/Facebook Marketplace) or fake refund calls when a stranger sends a QR code or UPI Collect request claiming it is needed to "receive" payment. In India’s UPI system, receiving money never requires scanning a QR code or entering your UPI PIN.',
+    warning_signs: [
+      'A buyer or customer-care agent sends a QR code for you to "receive" a refund or advance.',
+      'The UPI app screen shows "Pay" or asks for your UPI PIN when you expect incoming money.',
+      'They send ₹1 or ₹10 first to gain trust, then send a large collect request.',
+    ],
+    recommended_action: 'Decline the collect request immediately, never scan a QR code to receive money, and block the sender.',
+    source: 'FraudLens Editorial / NPCI UPI Safety Guidelines',
+    reviewed_at: '2026-12-19',
+    scenario: {
+      prompt:
+        'Fictional chat: "Sir, I am buying your old dining table for ₹12,000. I am sending a QR code from our office account — scan it and enter your UPI PIN to RECEIVE ₹12,000!"',
+      options: [
+        { id: 'c1', text: 'Asks you to scan a QR code to receive money', isClue: true },
+        { id: 'c2', text: 'Tells you to enter your UPI PIN for an incoming payment', isClue: true },
+        { id: 'c3', text: 'Mentions buying a dining table', isClue: false },
+      ],
+      explanation: 'Scanning a QR code and entering your UPI PIN always sends money OUT of your bank account.',
+    },
+    quiz: {
+      question: 'When do you need to enter your UPI PIN?',
+      options: [
+        'To receive a refund or cashback from a buyer',
+        'Only when YOU are sending money out of your account',
+        'Whenever a stranger sends you a QR code on WhatsApp',
+      ],
+      correct_answer: 'Only when YOU are sending money out of your account',
+      explanation: 'UPI PIN is strictly for authorizing outgoing payments—never for receiving funds.',
+    },
+  },
+  {
+    id: 'ct-utility-parcel-sms',
+    track_id: 'citizens',
+    topic: 'Utility, Parcel & e-Challan SMS',
+    difficulty: 'Beginner',
+    duration: '3 min',
+    title: 'Fake Electricity Bill, Courier & Traffic e-Challan Links',
+    objective: 'Recognise urgent SMS/WhatsApp messages using fake domains or .apk files to steal banking credentials.',
+    content:
+      'Fraudsters send mass SMS and WhatsApp messages claiming your electricity will be cut tonight, a parcel is held at customs, or a traffic e-Challan is unpaid. These messages include unofficial links (.xyz, .top, bit.ly) or malicious Android .apk files that silently read your SMS OTPs.',
+    warning_signs: [
+      'Threatens electricity disconnection "tonight at 9:30 PM" from a personal mobile number.',
+      'Asks you to install a .apk file (like eChallan.apk or BankKYC.apk) from WhatsApp.',
+      'Uses unofficial domains instead of .gov.in or your official utility app.',
+    ],
+    recommended_action: 'Do not click the link or install any .apk file. Verify directly on official apps or echallan.parivahan.gov.in.',
+    source: 'FraudLens Editorial / CERT-In Citizen Advisory',
+    reviewed_at: '2026-12-19',
+    scenario: {
+      prompt:
+        'Fictional SMS from +91 88XXX-XXXXX: "Your traffic e-Challan of ₹2,000 is pending. Install Parivahan_Challan.apk within 2 hours or your license will be suspended!"',
+      options: [
+        { id: 'c1', text: 'Sent from an unknown personal mobile number', isClue: true },
+        { id: 'c2', text: 'Asks you to install a .apk file', isClue: true },
+        { id: 'c3', text: 'Uses a 2-hour license suspension threat', isClue: true },
+        { id: 'c4', text: 'Mentions ₹2,000', isClue: false },
+      ],
+      explanation: 'Government departments never send .apk files or threats from personal mobile numbers.',
+    },
+    quiz: {
+      question: 'What is the safest way to check if a traffic e-Challan or electricity alert is real?',
+      options: [
+        'Download the .apk file attached in WhatsApp',
+        'Call the mobile number written inside the SMS',
+        'Check directly on the official government/utility app or .gov.in website',
+      ],
+      correct_answer: 'Check directly on the official government/utility app or .gov.in website',
+      explanation: 'Always verify utility bills and traffic fines directly on official portals, never via SMS links or APKs.',
+    },
+  },
+  {
+    id: 'ct-digital-arrest-loan',
+    track_id: 'citizens',
+    topic: 'Digital Arrest & Illegal Loan Apps',
+    difficulty: 'Intermediate',
+    duration: '4 min',
+    title: 'Handling Digital Arrest Calls & Predatory Loan Apps',
+    objective: 'Know that "Digital Arrest" does not exist under Indian law and spot illegal instant-loan apps.',
+    content:
+      'Scammers impersonate Police, CBI, Customs, or TRAI on video calls claiming your Aadhaar or parcel is linked to a crime and demand "verification transfers" while keeping you on camera. Separately, illegal loan apps outside RBI regulation demand Contacts/Gallery permissions and harass borrowers.',
+    warning_signs: [
+      'A caller in police uniform tells you not to disconnect a video call or speak to family.',
+      'Demands immediate RTGS/UPI transfer to a "safe RBI/court account" to clear your name.',
+      'An instant loan app asks for full Contacts and Photo Gallery permissions.',
+    ],
+    recommended_action: 'Hang up immediately—no Indian agency conducts video-call arrests. Only use RBI-registered lenders and dial 1930 to report.',
+    source: 'FraudLens Editorial / MHA I4C Cyber Dost',
+    reviewed_at: '2026-12-19',
+    scenario: {
+      prompt:
+        'Fictional video call: "You are under Digital Arrest by CBI. Do not tell anyone and transfer ₹75,000 for account verification right now to avoid police arrival!"',
+      options: [
+        { id: 'c1', text: 'Claims you are under "Digital Arrest" on a video call', isClue: true },
+        { id: 'c2', text: 'Orders you not to tell anyone and transfer ₹75,000', isClue: true },
+        { id: 'c3', text: 'Mentions CBI', isClue: false },
+      ],
+      explanation: 'Indian police and CBI never place citizens under "Digital Arrest" or ask for verification money transfers.',
+    },
+    quiz: {
+      question: 'Does Indian law allow Police or CBI to conduct a "Digital Arrest" over WhatsApp/Skype video call?',
+      options: [
+        'Yes, if they show a police uniform on camera',
+        'No — "Digital Arrest" is 100% a scam; hang up and dial 1930',
+        'Yes, if you transfer a small verification fee',
+      ],
+      correct_answer: 'No — "Digital Arrest" is 100% a scam; hang up and dial 1930',
+      explanation: 'There is no legal concept of "Digital Arrest" in India. Disconnect immediately and report on 1930 or cybercrime.gov.in.',
+    },
+  },
+
+  // ─── WOMEN ───────────────────────────────────────────────────
+  {
+    id: 'wm-cyberstalking-morphed',
+    track_id: 'women',
+    topic: 'Online Harassment & Deepfakes',
+    difficulty: 'Beginner',
+    duration: '4 min',
+    title: 'Protecting Against Cyberstalking, Doxxing & Morphed Images',
+    objective: 'Lock down social media privacy and know your fast, confidential legal takedown rights in India.',
+    content:
+      'Women frequently face cyberstalking, fake impersonation profiles, or AI-morphed/deepfake images used for harassment. Keeping personal accounts private, turning off location tagging on live posts, and knowing how to preserve screenshots/URLs helps you get abusive content removed quickly under India’s IT Rules 2021 (24-hour takedown mandate for non-consensual intimate/morphed imagery).',
+    warning_signs: [
+      'Repeated messages or follow requests from newly created anonymous accounts after blocking.',
+      'Someone threatens to edit or circulate your public photos unless you reply or pay.',
+      'A fake profile uses your name and photos to message your friends or colleagues.',
+    ],
+    recommended_action: 'Do not engage or pay. Capture screenshots + profile URLs, report to the platform, and file a confidential complaint on cybercrime.gov.in (Report Women/Child Related Crime) or call 181 / NCW 7827-170-170.',
+    source: 'FraudLens Editorial / MHA Cyber Crime Women Portal & NCW',
+    reviewed_at: '2026-12-19',
+    scenario: {
+      prompt:
+        'Fictional DM from fake account: "I downloaded your Instagram photos and edited them. Pay ₹15,000 within 1 hour or I will send them to your family and workplace!"',
+      options: [
+        { id: 'c1', text: 'Threatens to share edited/morphed photos unless you pay', isClue: true },
+        { id: 'c2', text: 'Uses a 1-hour panic deadline to stop you from thinking', isClue: true },
+        { id: 'c3', text: 'Demands money via an anonymous account', isClue: true },
+        { id: 'c4', text: 'Mentions Instagram', isClue: false },
+      ],
+      explanation: 'Paying blackmailers never stops them—they always demand more. Save evidence, block, and use the anonymous Women/Child reporting option on cybercrime.gov.in.',
+    },
+    quiz: {
+      question: 'If someone threatens you with morphed/AI-edited images online, what should you do first?',
+      options: [
+        'Pay the demanded amount quickly so they delete the files',
+        'Delete all evidence and stay silent',
+        'Do NOT pay — save screenshots/URLs, lock account privacy, and report confidentially on cybercrime.gov.in or 181',
+      ],
+      correct_answer: 'Do NOT pay — save screenshots/URLs, lock account privacy, and report confidentially on cybercrime.gov.in or 181',
+      explanation: 'Never pay extortionists. Preserve screenshots and profile links, and file an anonymous/confidential complaint on cybercrime.gov.in.',
+    },
+  },
+  {
+    id: 'wm-romance-matrimonial',
+    track_id: 'women',
+    topic: 'Matrimonial & Romance Scams',
+    difficulty: 'Intermediate',
+    duration: '4 min',
+    title: 'Spotting Matrimonial, Romance & Customs-Gift Traps',
+    objective: 'Recognise fake NRI/overseas profiles on matrimonial and dating apps that fabricate emergencies or customs fees.',
+    content:
+      'Scammers create polished profiles on matrimonial and social platforms posing as overseas doctors, engineers, or NRIs. After weeks of emotional bonding, they claim to have sent expensive gifts/jewelry stuck at "Delhi/Mumbai Airport Customs" or face a sudden medical/business crisis requiring urgent UPI/bank transfers.',
+    warning_signs: [
+      'Moves quickly from a matrimonial/dating app to private WhatsApp and professes strong affection early.',
+      'Avoids real-time unscripted video calls or meeting family in person.',
+      'Claims an expensive gift parcel is stuck at airport customs and asks you to pay "clearance fees".',
+    ],
+    recommended_action: 'Never transfer money or customs fees for an online match. Reverse-search profile photos, verify independently, and report the profile.',
+    source: 'FraudLens Editorial / India Cyber Crime Awareness',
+    reviewed_at: '2026-12-19',
+    scenario: {
+      prompt:
+        'Fictional WhatsApp: "My dear, I sent you a surprise iPhone & gold bracelet from London! Airport Customs just called—please pay ₹32,000 clearance fee to this UPI ID today so they release it."',
+      options: [
+        { id: 'c1', text: 'Claims an expensive overseas gift is stuck at Airport Customs', isClue: true },
+        { id: 'c2', text: 'Asks you to pay a ₹32,000 clearance fee to a UPI ID', isClue: true },
+        { id: 'c3', text: 'Mentions London', isClue: false },
+      ],
+      explanation: 'Indian Customs never collects clearance fees via personal UPI IDs or WhatsApp calls. This is a classic matrimonial/romance scam.',
+    },
+    quiz: {
+      question: 'An online matrimonial match says a gift parcel for you is held at Airport Customs and needs a ₹25,000 UPI transfer. What is this?',
+      options: [
+        'A genuine customs rule for international gifts',
+        'A classic romance/customs scam — do not pay and block/report the profile',
+        'Safe to pay if a "customs officer" also calls you on WhatsApp',
+      ],
+      correct_answer: 'A classic romance/customs scam — do not pay and block/report the profile',
+      explanation: 'Both the "overseas match" and the "customs officer" are the same scam ring. Never pay.',
+    },
+  },
+  {
+    id: 'wm-wfh-shopping-safety',
+    track_id: 'women',
+    topic: 'Work-From-Home & Boutique Scams',
+    difficulty: 'Beginner',
+    duration: '3 min',
+    title: 'Fake Work-From-Home Jobs & Instagram Boutique Frauds',
+    objective: 'Avoid prepaid home-based task scams and fake Instagram saree/fashion pages with no Cash on Delivery.',
+    content:
+      'Homemakers, students, and working women are heavily targeted by two scams: (1) "Earn ₹2,000/day from home" packaging/typing/review jobs that demand registration fees or prepaid deposits, and (2) fake Instagram boutique/saree pages offering 80% off with comments disabled and prepaid UPI-only checkout.',
+    warning_signs: [
+      'A work-from-home job asks for a "registration fee", "ID card fee", or prepaid task recharge.',
+      'An Instagram boutique has comments turned off, no verified address/phone, and refuses Cash on Delivery.',
+      'Sellers insist on personal UPI transfers and stop replying once paid.',
+    ],
+    recommended_action: 'Never pay to get a job. For social media shopping, check tagged reviews, verify the store domain on FraudLens Scam Checker, and prefer COD for unfamiliar boutiques.',
+    source: 'FraudLens Editorial / Consumer & Cyber Safety Guide',
+    reviewed_at: '2026-12-19',
+    scenario: {
+      prompt:
+        'Fictional Instagram Ad: "Designer Silk Sarees ₹499 ONLY! Comments OFF. No COD — pay ₹499 via WhatsApp UPI QR right now for free delivery!"',
+      options: [
+        { id: 'c1', text: 'Unrealistic ₹499 price for designer silk sarees', isClue: true },
+        { id: 'c2', text: 'Comments are turned off so past buyers cannot warn others', isClue: true },
+        { id: 'c3', text: 'Refuses COD and demands prepaid WhatsApp UPI transfer', isClue: true },
+        { id: 'c4', text: 'Offers free delivery', isClue: false },
+      ],
+      explanation: 'Fake social media boutiques disable comments so victims cannot post warnings, and disappear right after receiving UPI payment.',
+    },
+    quiz: {
+      question: 'What is the safest rule for work-from-home offers and unknown Instagram boutiques?',
+      options: [
+        'Pay the small ₹500 registration fee first to unlock daily earnings',
+        'Never pay fees for a job, and avoid prepaid-only unknown social media pages with comments disabled',
+        'Trust any Instagram page that has lots of followers',
+      ],
+      correct_answer: 'Never pay fees for a job, and avoid prepaid-only unknown social media pages with comments disabled',
+      explanation: 'Followers can be bought easily. Real employers never charge fees, and trustworthy shops allow buyer reviews and safe payment options.',
+    },
+  },
 ];
 
 const OFFICIAL_RESOURCES = [
@@ -614,7 +871,7 @@ export class SensitizationService {
       byLesson[p.lesson_id].totalScore += Number(p.best_score) || 0;
     }
 
-    const trackCompletions = { children: 0, youth: 0, seniors: 0 };
+    const trackCompletions = { children: 0, youth: 0, seniors: 0, citizens: 0, women: 0 };
     const lessonSummaries = LESSONS.map((l) => {
       const stats = byLesson[l.id] || { count: 0, totalScore: 0 };
       if (trackCompletions[l.track_id] !== undefined) {
@@ -669,7 +926,7 @@ export class SensitizationService {
 
     const newLesson = {
       id,
-      track_id: ['children', 'youth', 'seniors'].includes(payload.track_id) ? payload.track_id : 'youth',
+      track_id: ['children', 'youth', 'seniors', 'citizens', 'women'].includes(payload.track_id) ? payload.track_id : 'youth',
       topic: String(payload.topic || 'Cyber Safety').trim(),
       difficulty: payload.difficulty || 'Beginner',
       duration: payload.duration || '3 min',

@@ -13,7 +13,7 @@ const UI = {
   en: {
     eyebrow: 'Audience-aware learning',
     title: 'Cyber Safety Academy',
-    desc: 'Practical, fictional lessons and Spot-the-Scam practice for Children, Youth, and Senior Citizens.',
+    desc: 'Practical, fictional lessons and Spot-the-Scam practice for Children, Youth, Senior Citizens, Normal Citizens, and Women.',
     notice: 'Learning-purpose notice:',
     noticeBody:
       'Digital Sensitization content is for general awareness and education. Examples are fictional and do not replace official reporting. For real incidents in India, call 1930 or visit cybercrime.gov.in.',
@@ -65,7 +65,7 @@ const UI = {
   hi: {
     eyebrow: 'दर्शक-अनुकूल सीख',
     title: 'साइबर सुरक्षा अकादमी',
-    desc: 'बच्चों, युवाओं और वरिष्ठ नागरिकों के लिए व्यावहारिक, काल्पनिक पाठ और स्कैम-पहचान अभ्यास।',
+    desc: 'बच्चों, युवाओं, वरिष्ठ नागरिकों, सामान्य नागरिकों और महिलाओं के लिए व्यावहारिक, काल्पनिक पाठ और स्कैम-पहचान अभ्यास।',
     notice: 'सीखने के उद्देश्य की सूचना:',
     noticeBody:
       'डिजिटल संवेदनशीलता की सामग्री सामान्य जागरूकता और शिक्षा के लिए है। उदाहरण काल्पनिक हैं और आधिकारिक रिपोर्टिंग का विकल्प नहीं हैं। भारत में किसी असली घटना के लिए 1930 पर कॉल करें या cybercrime.gov.in पर जाएं।',
@@ -117,7 +117,7 @@ const UI = {
   mr: {
     eyebrow: 'प्रेक्षकानुरूप शिक्षण',
     title: 'सायबर सुरक्षा अकादमी',
-    desc: 'मुले, तरुण आणि ज्येष्ठ नागरिकांसाठी व्यावहारिक, काल्पनिक धडे आणि स्कॅम ओळखण्याचा सराव.',
+    desc: 'मुले, तरुण, ज्येष्ठ नागरिक, सामान्य नागरिक आणि महिलांसाठी व्यावहारिक, काल्पनिक धडे आणि स्कॅम ओळखण्याचा सराव.',
     notice: 'शिक्षणाच्या उद्देशाची सूचना:',
     noticeBody:
       'डिजिटल संवेदनशीलतेचा मजकूर सामान्य जागरूकता आणि शिक्षणासाठी आहे. उदाहरणे काल्पनिक आहेत आणि अधिकृत तक्रारीला पर्याय नाहीत. भारतात खऱ्या घटनेसाठी 1930 वर कॉल करा किंवा cybercrime.gov.in ला भेट द्या.',

@@ -920,9 +920,9 @@ export default function AdminPage() {
               <strong>{academyData.analytics?.publishedCount ?? 0} / {academyData.analytics?.totalLessons ?? 0}</strong>
             </div>
             <div>
-              <span>By Path (Ch / Yo / Sr)</span>
-              <strong style={{ fontSize: 18 }}>
-                {academyData.analytics?.trackCompletions?.children ?? 0} / {academyData.analytics?.trackCompletions?.youth ?? 0} / {academyData.analytics?.trackCompletions?.seniors ?? 0}
+              <span>By Path (Ch / Yo / Sr / Ct / Wm)</span>
+              <strong style={{ fontSize: 16 }}>
+                {academyData.analytics?.trackCompletions?.children ?? 0} / {academyData.analytics?.trackCompletions?.youth ?? 0} / {academyData.analytics?.trackCompletions?.seniors ?? 0} / {academyData.analytics?.trackCompletions?.citizens ?? 0} / {academyData.analytics?.trackCompletions?.women ?? 0}
               </strong>
             </div>
           </div>
@@ -938,6 +938,8 @@ export default function AdminPage() {
                 <option value="children">Children Path</option>
                 <option value="youth">Youth Path</option>
                 <option value="seniors">Senior Citizens Path</option>
+                <option value="citizens">Normal Citizens Path</option>
+                <option value="women">Women Path</option>
               </select>
               <input
                 className="search-input"
