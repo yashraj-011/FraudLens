@@ -5,7 +5,7 @@ import Button from '../components/common/Button';
 import Icon from '../components/common/Icon';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { incidentApi, videoApi, sensitizationApi, radarApi } from '../services/api';
+import { incidentApi, videoApi, sensitizationApi, radarApi, challengeApi } from '../services/api';
 
 // ─── Toast helper ────────────────────────────────────────────────
 function useToast() {
@@ -122,7 +122,7 @@ function InspectModal({ item, onClose, onSave, onDelete, onHide }) {
 }
 
 // ─── Main AdminPage ───────────────────────────────────────────────
-const TABS = ['Moderation Queue', 'Surge Alerts', 'Audit Log', 'Trending Videos', 'Cyber Safety Academy', 'Radar Sightings'];
+const TABS = ['Moderation Queue', 'Surge Alerts', 'Audit Log', 'Trending Videos', 'Cyber Safety Academy', 'Radar Sightings', 'Bootcamp Contests'];
 const STATUS_OPTS = ['All', 'Pending', 'Review needed', 'Public', 'Hidden', 'Rejected'];
 const CATEGORY_OPTS = ['All categories', 'Investment Scam', 'Online Shopping Fraud', 'Phishing', 'Identity Theft', 'Online Blackmail', 'Job Fraud', 'Loan Scam', 'Romance Scam'];
 const SEVERITY_OPTS = ['high', 'medium', 'low'];
@@ -185,6 +185,20 @@ export default function AdminPage() {
   // ── Radar Sightings state
   const [radarPings, setRadarPings] = useState([]);
 
+  // ── Bootcamp Contests state
+  const [contests, setContests] = useState([]);
+  const [contestForm, setContestForm] = useState({
+    title: '',
+    code: '',
+    institution: '',
+    sponsor_name: '',
+    prize_pool: '₹5,000 Prize Pool + Verified Certificates',
+    entry_fee: 0,
+    visibility: 'public',
+  });
+  const [contestSaving, setContestSaving] = useState(false);
+  const [qrContest, setQrContest] = useState(null);
+
   // ── Toast
   const { toasts, show: showToast } = useToast();
 
@@ -201,7 +215,8 @@ export default function AdminPage() {
       videoApi.getTrending(),
       sensitizationApi.getAdminOverview(),
       radarApi.getAdminPings(),
-    ]).then(([qRes, aRes, alRes, vRes, acRes, rpRes]) => {
+      challengeApi.listAdminContests(),
+    ]).then(([qRes, aRes, alRes, vRes, acRes, rpRes, ctRes]) => {
       if (qRes.status === 'fulfilled' && qRes.value?.data?.success) {
         setQueue(qRes.value.data.data || []);
       }
@@ -220,6 +235,9 @@ export default function AdminPage() {
       }
       if (rpRes.status === 'fulfilled' && rpRes.value?.data?.success) {
         setRadarPings(rpRes.value.data.data || []);
+      }
+      if (ctRes.status === 'fulfilled' && ctRes.value?.data?.success) {
+        setContests(ctRes.value.data.data || []);
       }
       setPageLoading(false);
     }).catch(() => {
@@ -366,6 +384,73 @@ export default function AdminPage() {
       showToast('Radar sighting removed');
     } catch (err) {
       showToast(`Failed: ${err.response?.data?.error || err.message}`, 'error');
+    }
+  };
+
+  // ── Bootcamp Contest Admin helpers
+  const handleCreateContest = async () => {
+    if (!contestForm.title.trim()) {
+      showToast('Contest title is required', 'error');
+      return;
+    }
+    setContestSaving(true);
+    try {
+      const res = await challengeApi.createAdminContest(contestForm);
+      if (res.data?.success) {
+        setContests((prev) => [res.data.data, ...prev]);
+        setContestForm({
+          title: '',
+          code: '',
+          institution: '',
+          sponsor_name: '',
+          prize_pool: '₹5,000 Prize Pool + Verified Certificates',
+          entry_fee: 0,
+          visibility: 'public',
+        });
+        showToast(`Contest created! Room code: ${res.data.data.code}`);
+      }
+    } catch (err) {
+      showToast(err.response?.data?.error || 'Failed to create contest', 'error');
+    } finally {
+      setContestSaving(false);
+    }
+  };
+
+  const handleToggleContestStatus = async (c) => {
+    const nextStatus = c.status === 'live' ? 'ended' : 'live';
+    try {
+      const res = await challengeApi.updateAdminContestStatus(c.code, nextStatus);
+      if (res.data?.success) {
+        setContests((prev) => prev.map((x) => (x.code === c.code ? { ...x, status: nextStatus } : x)));
+        showToast(`Contest ${c.code} marked ${nextStatus}`);
+      }
+    } catch (err) {
+      showToast(err.response?.data?.error || 'Failed to update status', 'error');
+    }
+  };
+
+  const handleDeleteContest = async (code) => {
+    try {
+      await challengeApi.deleteAdminContest(code);
+      setContests((prev) => prev.filter((c) => c.code !== code));
+      showToast(`Contest ${code} deleted`);
+    } catch (err) {
+      showToast(err.response?.data?.error || 'Failed to delete contest', 'error');
+    }
+  };
+
+  const handleExportContestCsv = async (code) => {
+    try {
+      const res = await challengeApi.exportContestCsv(code);
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `contest-${code}-winners.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${code} participants CSV`);
+    } catch {
+      showToast('Failed to export contest CSV', 'error');
     }
   };
 
@@ -998,6 +1083,179 @@ export default function AdminPage() {
                   </Button>
                 </div>
               ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* TAB 6: BOOTCAMP & WEBSITE CONTESTS */}
+      {activeTab === 6 && (
+        <section className="card" style={{ padding: 20 }}>
+          <div style={{ marginBottom: 18 }}>
+            <h3 style={{ margin: 0, fontSize: 18 }}>Create Bootcamp / Website Cyber Challenge Contest</h3>
+            <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--muted)' }}>
+              Launch contests for colleges, schools, or all FraudLens website users. Set Entry Fee to ₹0 for free/sponsored bootcamps or add a Razorpay skill-contest entry fee.
+            </p>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, marginBottom: 14 }}>
+            <input
+              value={contestForm.title}
+              onChange={(e) => setContestForm((p) => ({ ...p, title: e.target.value }))}
+              placeholder="Contest Title (e.g. Jalgaon College Cyber Challenge)"
+              style={{ padding: '9px 12px', borderRadius: 8, border: '1px solid var(--border)', fontSize: 13 }}
+            />
+            <input
+              value={contestForm.code}
+              onChange={(e) => setContestForm((p) => ({ ...p, code: e.target.value.toUpperCase() }))}
+              placeholder="Room Code (optional, e.g. JLG2026)"
+              style={{ padding: '9px 12px', borderRadius: 8, border: '1px solid var(--border)', fontSize: 13 }}
+            />
+            <input
+              value={contestForm.institution}
+              onChange={(e) => setContestForm((p) => ({ ...p, institution: e.target.value }))}
+              placeholder="College / School / Area"
+              style={{ padding: '9px 12px', borderRadius: 8, border: '1px solid var(--border)', fontSize: 13 }}
+            />
+            <input
+              value={contestForm.sponsor_name}
+              onChange={(e) => setContestForm((p) => ({ ...p, sponsor_name: e.target.value }))}
+              placeholder="Sponsor Name (optional)"
+              style={{ padding: '9px 12px', borderRadius: 8, border: '1px solid var(--border)', fontSize: 13 }}
+            />
+            <input
+              value={contestForm.prize_pool}
+              onChange={(e) => setContestForm((p) => ({ ...p, prize_pool: e.target.value }))}
+              placeholder="Prize Pool (e.g. ₹5,000 + Certificates)"
+              style={{ padding: '9px 12px', borderRadius: 8, border: '1px solid var(--border)', fontSize: 13 }}
+            />
+            <input
+              type="number"
+              min="0"
+              value={contestForm.entry_fee}
+              onChange={(e) => setContestForm((p) => ({ ...p, entry_fee: Number(e.target.value) || 0 }))}
+              placeholder="Entry Fee ₹ (0 = Free)"
+              style={{ padding: '9px 12px', borderRadius: 8, border: '1px solid var(--border)', fontSize: 13 }}
+            />
+            <select
+              value={contestForm.visibility}
+              onChange={(e) => setContestForm((p) => ({ ...p, visibility: e.target.value }))}
+              style={{ padding: '9px 12px', borderRadius: 8, border: '1px solid var(--border)', fontSize: 13, background: '#fff' }}
+            >
+              <option value="public">Public (All Website Users + Bootcamp)</option>
+              <option value="private">Private (Room Code / QR Only)</option>
+            </select>
+          </div>
+
+          <Button onClick={handleCreateContest} disabled={contestSaving}>
+            {contestSaving ? 'Creating...' : '+ Launch Contest'}
+          </Button>
+
+          <hr style={{ margin: '20px 0', border: 'none', borderTop: '1px solid var(--border)' }} />
+
+          <h4 style={{ margin: '0 0 12px', fontSize: 15 }}>Active & Past Contests ({contests.length})</h4>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {contests.map((c) => {
+              const joinUrl = `${window.location.origin}/challenge?code=${encodeURIComponent(c.code)}`;
+              return (
+                <div
+                  key={c.code}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 12,
+                    padding: '12px 14px',
+                    borderRadius: 10,
+                    border: '1px solid var(--border)',
+                    background: '#fff',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 14.5, color: 'var(--ink)' }}>
+                      {c.title}{' '}
+                      <span style={{ color: '#0284c7', fontSize: 12.5 }}>({c.code})</span>{' '}
+                      <span className={`flag ${c.status === 'live' ? 'ready' : ''}`} style={{ fontSize: 11 }}>
+                        {c.status}
+                      </span>
+                    </div>
+                    <small style={{ color: 'var(--muted)', fontSize: 12 }}>
+                      {c.institution} · {c.visibility === 'public' ? 'Public' : 'Room Code Only'} · Entry:{' '}
+                      {c.entry_fee > 0 ? `₹${c.entry_fee}` : 'FREE'} · Prize: {c.prize_pool} ·{' '}
+                      <strong>{c.participant_count || 0} joined</strong>
+                    </small>
+                  </div>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <Button variant="secondary" onClick={() => setQrContest({ ...c, joinUrl })}>
+                      QR Code
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(joinUrl);
+                        showToast(`Copied join link for ${c.code}`);
+                      }}
+                    >
+                      Copy Link
+                    </Button>
+                    <Button variant="secondary" onClick={() => handleExportContestCsv(c.code)}>
+                      ↓ CSV
+                    </Button>
+                    <Button variant="secondary" onClick={() => handleToggleContestStatus(c)}>
+                      {c.status === 'live' ? 'End' : 'Set Live'}
+                    </Button>
+                    <Button variant="ghost" onClick={() => handleDeleteContest(c.code)}>
+                      Delete
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {qrContest && (
+            <div
+              onClick={() => setQrContest(null)}
+              style={{
+                position: 'fixed',
+                inset: 0,
+                background: 'rgba(15, 23, 42, 0.7)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                zIndex: 9999,
+                padding: 20,
+              }}
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  background: '#ffffff',
+                  borderRadius: 16,
+                  padding: 28,
+                  maxWidth: 420,
+                  width: '100%',
+                  textAlign: 'center',
+                }}
+              >
+                <span style={{ fontSize: 12, fontWeight: 700, color: '#0284c7' }}>PROJECTOR QR CODE • SCAN TO JOIN</span>
+                <h3 style={{ margin: '6px 0 4px', fontSize: 20 }}>{qrContest.title}</h3>
+                <p style={{ margin: '0 0 14px', fontSize: 13.5, color: '#475569' }}>
+                  Room Code: <strong style={{ fontSize: 18, color: '#0f172a' }}>{qrContest.code}</strong>
+                </p>
+                <img
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(qrContest.joinUrl)}`}
+                  alt={`QR Code for ${qrContest.code}`}
+                  width={240}
+                  height={240}
+                  style={{ borderRadius: 12, border: '1px solid #e2e8f0', marginBottom: 12 }}
+                />
+                <div style={{ fontSize: 12, color: '#64748b', wordBreak: 'break-all', marginBottom: 14 }}>
+                  {qrContest.joinUrl}
+                </div>
+                <Button onClick={() => setQrContest(null)}>Close</Button>
+              </div>
             </div>
           )}
         </section>

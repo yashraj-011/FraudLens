@@ -99,4 +99,20 @@ export const radarApi = {
   deleteAdminPing: (id) => api.delete(`/radar/admin/pings/${id}`),
 };
 
+export const challengeApi = {
+  getQuestions: () => api.get('/challenge/questions'),
+  gradeFree: (answers, question_ids) => api.post('/challenge/grade', { answers, question_ids }),
+  listContests: () => api.get('/challenge/contests'),
+  getContest: (code) => api.get(`/challenge/contests/${encodeURIComponent(code)}`),
+  createOrder: (code) => api.post(`/challenge/contests/${encodeURIComponent(code)}/create-order`),
+  verifyPayment: (code, data) => api.post(`/challenge/contests/${encodeURIComponent(code)}/verify-payment`, data),
+  startAttempt: (code, data) => api.post(`/challenge/contests/${encodeURIComponent(code)}/start`, data),
+  submitEntry: (code, data) => api.post(`/challenge/contests/${encodeURIComponent(code)}/submit`, data),
+  listAdminContests: () => api.get('/challenge/admin/contests'),
+  createAdminContest: (data) => api.post('/challenge/admin/contests', data),
+  updateAdminContestStatus: (code, status) => api.patch(`/challenge/admin/contests/${encodeURIComponent(code)}`, { status }),
+  deleteAdminContest: (code) => api.delete(`/challenge/admin/contests/${encodeURIComponent(code)}`),
+  exportContestCsv: (code) => api.get(`/challenge/admin/contests/${encodeURIComponent(code)}/export`, { responseType: 'blob' }),
+};
+
 export default api;

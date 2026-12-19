@@ -7,7 +7,7 @@ import Icon from '../components/common/Icon';
 import { useIncidents } from '../context/IncidentContext';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { statsApi, incidentApi } from '../services/api';
+import { statsApi, incidentApi, challengeApi } from '../services/api';
 
 function PanelHead({ title, subtitle, action, onAction }) {
   return (
@@ -175,6 +175,7 @@ export default function OverviewPage() {
   const { t } = useLanguage();
   const [stats, setStats] = useState(null);
   const [alerts, setAlerts] = useState([]);
+  const [liveContest, setLiveContest] = useState(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -192,6 +193,16 @@ export default function OverviewPage() {
       .then((res) => {
         if (isMounted && res.data.success) {
           setAlerts(res.data.data || []);
+        }
+      })
+      .catch(() => {});
+
+    challengeApi
+      .listContests()
+      .then((res) => {
+        if (isMounted && res.data?.success) {
+          const open = (res.data.data || []).find((c) => c.status === 'live');
+          if (open) setLiveContest(open);
         }
       })
       .catch(() => {});
@@ -227,6 +238,49 @@ export default function OverviewPage() {
       />
 
       <DemoNotice />
+
+      {liveContest && (
+        <div
+          style={{
+            marginBottom: 18,
+            padding: '14px 18px',
+            borderRadius: 14,
+            background: 'linear-gradient(135deg, #0f294a 0%, #164e63 100%)',
+            color: '#ffffff',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+          }}
+        >
+          <div>
+            <span
+              style={{
+                display: 'inline-block',
+                padding: '2px 8px',
+                borderRadius: 999,
+                background: '#d97706',
+                color: '#ffffff',
+                fontSize: 10.5,
+                fontWeight: 800,
+                letterSpacing: '0.06em',
+                marginBottom: 5,
+              }}
+            >
+              🏆 LIVE CONTEST OPEN
+            </span>
+            <div style={{ fontSize: 15.5, fontWeight: 800 }}>{liveContest.title}</div>
+            <div style={{ fontSize: 12.5, color: '#cbd5e1', marginTop: 2 }}>
+              Prize Pool: <strong style={{ color: '#fbbf24' }}>{liveContest.prize_pool}</strong> • Entry:{' '}
+              <strong>{liveContest.entry_fee > 0 ? `₹${liveContest.entry_fee}` : 'FREE'}</strong> • 60-second skill challenge
+            </div>
+          </div>
+          <Button onClick={() => navigate(`/challenge?code=${encodeURIComponent(liveContest.code)}`)} icon="arrow">
+            Join Contest Now
+          </Button>
+        </div>
+      )}
 
       {alerts.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 18 }}>
