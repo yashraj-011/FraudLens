@@ -64,3 +64,21 @@ ALTER TABLE public.family_circles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.family_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.family_triage_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.family_checklist_items ENABLE ROW LEVEL SECURITY;
+
+DO $$
+DECLARE
+  tbl TEXT;
+BEGIN
+  FOREACH tbl IN ARRAY ARRAY['family_circles', 'family_members', 'family_triage_requests', 'family_checklist_items']
+  LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_policies WHERE tablename = tbl AND policyname = 'Allow API access ' || tbl
+    ) THEN
+      EXECUTE format(
+        'CREATE POLICY %I ON public.%I FOR ALL USING (true) WITH CHECK (true);',
+        'Allow API access ' || tbl,
+        tbl
+      );
+    END IF;
+  END LOOP;
+END $$;

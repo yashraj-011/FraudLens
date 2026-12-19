@@ -9,10 +9,11 @@ export class FamilyController {
     res.json({ success: true, data: FamilyService.getCatalogs() });
   }
 
-  static getMyCircles(req, res, next) {
+  static async getMyCircles(req, res, next) {
     try {
+      await FamilyService.syncFromSupabase();
       const tokens = getCallerTokens(req);
-      const circles = FamilyService.getUserCircles(tokens);
+      const circles = FamilyService.getUserCircles(tokens, req.user?.email || '');
       res.json({ success: true, data: circles });
     } catch (error) {
       next(error);
@@ -57,7 +58,7 @@ export class FamilyController {
   static async getDashboard(req, res, next) {
     try {
       const tokens = getCallerTokens(req);
-      const data = await FamilyService.getCircleDashboard(req.params.circleId, tokens);
+      const data = await FamilyService.getCircleDashboard(req.params.circleId, tokens, req.user?.email || '');
       res.json({ success: true, data });
     } catch (error) {
       if (error.statusCode) return res.status(error.statusCode).json({ success: false, error: error.message });

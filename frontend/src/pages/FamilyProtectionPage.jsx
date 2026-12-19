@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader';
 import Button from '../components/common/Button';
 import Icon from '../components/common/Icon';
@@ -28,6 +29,7 @@ const STATUS_LABELS = {
 };
 
 export default function FamilyProtectionPage() {
+  const [searchParams] = useSearchParams();
   const { profileName, profileEmail } = useAuth();
   const [activeTab, setActiveTab] = useState('shield');
   const [catalogs, setCatalogs] = useState({ checklist: [], banks: [], posterContent: {} });
@@ -44,8 +46,8 @@ export default function FamilyProtectionPage() {
   const [ownerEmail, setOwnerEmail] = useState(profileEmail || '');
   const [ownerCity, setOwnerCity] = useState('');
 
-  // Join circle form
-  const [inviteCode, setInviteCode] = useState('');
+  // Join circle form (auto-fills ?invite=FAM-XXXXXX from WhatsApp invite link)
+  const [inviteCode, setInviteCode] = useState(() => (searchParams.get('invite') || '').toUpperCase());
   const [joinName, setJoinName] = useState(profileName || '');
   const [joinEmail, setJoinEmail] = useState(profileEmail || '');
   const [joinRelation, setJoinRelation] = useState('Parent');
@@ -446,6 +448,26 @@ export default function FamilyProtectionPage() {
                   <Button variant="secondary" onClick={() => copyInviteCode(dashboard.circle.invite_code)}>
                     Copy Invite Code
                   </Button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const link = `${window.location.origin}/family?invite=${encodeURIComponent(dashboard.circle.invite_code)}`;
+                      const text = `🛡️ Join our "${dashboard.circle.name}" Family Shield on FraudLens so we can verify suspicious calls/messages together!\n\nTap to join (Invite Code: ${dashboard.circle.invite_code}):\n${link}`;
+                      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+                    }}
+                    style={{
+                      padding: '8px 13px',
+                      borderRadius: 10,
+                      border: 'none',
+                      background: '#16a34a',
+                      color: '#ffffff',
+                      fontSize: 13,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Share Invite on WhatsApp
+                  </button>
                   {dashboard.currentMember?.role === 'organizer' && (
                     <Button
                       variant="secondary"

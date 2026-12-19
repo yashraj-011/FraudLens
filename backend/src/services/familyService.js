@@ -157,6 +157,66 @@ const localCircles = [];
 const localMembers = [];
 const localTriage = [];
 const localChecklist = new Map(); // key: `${circle_id}::${member_id}` -> Map(item_id -> { completed, updated_by, updated_at })
+let lastFamilySync = 0;
+
+async function syncFamilyFromSupabase() {
+  if (!isLiveSupabase || !supabase || process.env.NODE_ENV === 'test') return;
+  const now = Date.now();
+  if (now - lastFamilySync < 15_000) return;
+  lastFamilySync = now;
+
+  try {
+    const [cRes, mRes, tRes, chRes] = await Promise.allSettled([
+      supabase.from('family_circles').select('*').order('created_at', { ascending: false }).limit(500),
+      supabase.from('family_members').select('*').limit(2000),
+      supabase.from('family_triage_requests').select('*').order('created_at', { ascending: false }).limit(1000),
+      supabase.from('family_checklist_items').select('*').limit(5000),
+    ]);
+
+    if (cRes.status === 'fulfilled' && !cRes.value.error && Array.isArray(cRes.value.data)) {
+      const existingIds = new Set(localCircles.map((c) => c.id));
+      for (const row of cRes.value.data) {
+        if (!existingIds.has(row.id)) localCircles.push(row);
+      }
+    }
+    if (mRes.status === 'fulfilled' && !mRes.value.error && Array.isArray(mRes.value.data)) {
+      const existingIds = new Set(localMembers.map((m) => m.id));
+      for (const row of mRes.value.data) {
+        if (!existingIds.has(row.id)) localMembers.push(row);
+      }
+    }
+    if (tRes.status === 'fulfilled' && !tRes.value.error && Array.isArray(tRes.value.data)) {
+      const existingIds = new Set(localTriage.map((t) => t.id));
+      for (const row of tRes.value.data) {
+        if (!existingIds.has(row.id)) localTriage.push(row);
+      }
+    }
+    if (chRes.status === 'fulfilled' && !chRes.value.error && Array.isArray(chRes.value.data)) {
+      for (const row of chRes.value.data) {
+        const key = `${row.circle_id}::${row.member_id}`;
+        if (!localChecklist.has(key)) localChecklist.set(key, new Map());
+        const mMap = localChecklist.get(key);
+        if (!mMap.has(row.item_id)) {
+          mMap.set(row.item_id, {
+            completed: Boolean(row.completed),
+            updated_by: row.updated_by,
+            updated_at: row.updated_at,
+          });
+        }
+      }
+    }
+  } catch {
+    // Gracefully stay in hybrid in-memory mode if migration 009 hasn't been applied yet
+  }
+}
+
+function matchesCaller(member, tokensSet, callerEmail = '') {
+  if (tokensSet.has(member.member_token)) return true;
+  if (callerEmail && member.email && member.email.toLowerCase() === callerEmail.toLowerCase()) {
+    return true;
+  }
+  return false;
+}
 
 function generateInviteCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -228,10 +288,14 @@ export class FamilyService {
     };
   }
 
-  static getUserCircles(callerTokens = []) {
+  static async syncFromSupabase() {
+    await syncFamilyFromSupabase();
+  }
+
+  static getUserCircles(callerTokens = [], callerEmail = '') {
     const tokens = new Set((Array.isArray(callerTokens) ? callerTokens : [callerTokens]).filter(Boolean));
     const myCircleIds = new Set(
-      localMembers.filter((m) => tokens.has(m.member_token)).map((m) => m.circle_id)
+      localMembers.filter((m) => matchesCaller(m, tokens, callerEmail)).map((m) => m.circle_id)
     );
     return localCircles
       .filter((c) => myCircleIds.has(c.id) || tokens.has(c.owner_token))
@@ -303,6 +367,7 @@ export class FamilyService {
     consentConfirmed = false,
     callerToken,
   }) {
+    await syncFamilyFromSupabase();
     const code = String(inviteCode || '').trim().toUpperCase();
     const circle = localCircles.find((c) => c.invite_code.toUpperCase() === code);
     if (!circle) {
@@ -735,13 +800,14 @@ export class FamilyService {
     return { member_id: memberId, item_id: itemId, ...record };
   }
 
-  static async getCircleDashboard(circleId, callerTokens = []) {
+  static async getCircleDashboard(circleId, callerTokens = [], callerEmail = '') {
+    await syncFamilyFromSupabase();
     const circle = localCircles.find((c) => c.id === circleId);
     if (!circle) throw Object.assign(new Error('Family circle not found.'), { statusCode: 404 });
 
     const tokens = new Set((Array.isArray(callerTokens) ? callerTokens : [callerTokens]).filter(Boolean));
     const members = localMembers.filter((m) => m.circle_id === circleId);
-    const callerMember = members.find((m) => tokens.has(m.member_token));
+    const callerMember = members.find((m) => matchesCaller(m, tokens, callerEmail));
     if (!callerMember) {
       throw Object.assign(new Error('Access denied: you are not a member of this family circle.'), { statusCode: 403 });
     }

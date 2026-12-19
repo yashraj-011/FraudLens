@@ -166,27 +166,44 @@ export class EmailService {
         : triageRequest.auto_risk_level === 'Medium'
           ? '#d97706'
           : '#047857';
+    const escapeHtml = (val) =>
+      String(val || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
     const findingsHtml = (triageRequest.auto_findings || [])
-      .map((f) => `<li style="margin-bottom:4px;">${f}</li>`)
+      .map((f) => `<li style="margin-bottom:4px;">${escapeHtml(f)}</li>`)
       .join('');
     const familyUrl = `${config.corsOrigin}/family`;
+
+    const safeCircleName = escapeHtml(circle.name || 'Family Circle');
+    const safeRequester = escapeHtml(triageRequest.requester_name || 'A family member');
+    const safeChannel = escapeHtml(triageRequest.channel || 'WhatsApp');
+    const safeAmount = escapeHtml(triageRequest.amount_requested || '');
+    const safeRisk = escapeHtml(triageRequest.auto_risk_level || 'Medium');
+    const safeCategory = escapeHtml(triageRequest.auto_category || 'Suspicious Message');
+    const safeMessage = escapeHtml(triageRequest.message_text || '');
+    const safeIdentifier = escapeHtml(triageRequest.identifier || '');
 
     const htmlContent = `
       <div style="font-family: Arial, sans-serif; max-width: 580px; margin: 0 auto; padding: 24px; color: #102542;">
         <div style="padding: 6px 12px; background: #eff6ff; color: #1d4ed8; display: inline-block; border-radius: 999px; font-size: 12px; font-weight: 700;">
-          FRAUDLENS FAMILY SHIELD ALERT · ${circle.name || 'Family Circle'}
+          FRAUDLENS FAMILY SHIELD ALERT · ${safeCircleName}
         </div>
         <h2 style="margin: 14px 0 8px; color: #0f172a;">
-          ${triageRequest.requester_name || 'A family member'} asked you to verify a suspicious message
+          ${safeRequester} asked you to verify a suspicious message
         </h2>
         <p style="margin: 0 0 14px; font-size: 14px; color: #475569;">
-          Channel: <strong>${triageRequest.channel || 'WhatsApp'}</strong>
-          ${triageRequest.amount_requested ? ` · Amount Asked: <strong>${triageRequest.amount_requested}</strong>` : ''}
+          Channel: <strong>${safeChannel}</strong>
+          ${safeAmount ? ` · Amount Asked: <strong>${safeAmount}</strong>` : ''}
         </p>
         <div style="padding: 12px 14px; border-left: 4px solid ${riskColor}; background: #f8fafc; border-radius: 6px; margin-bottom: 14px;">
-          <strong style="color: ${riskColor};">Auto Risk: ${triageRequest.auto_risk_level} (${triageRequest.auto_category})</strong>
-          <p style="margin: 8px 0 0; font-size: 14px; color: #0f172a;">${triageRequest.message_text}</p>
-          ${triageRequest.identifier ? `<p style="margin: 6px 0 0; font-size: 13px;"><strong>Identifier:</strong> ${triageRequest.identifier}</p>` : ''}
+          <strong style="color: ${riskColor};">Auto Risk: ${safeRisk} (${safeCategory})</strong>
+          <p style="margin: 8px 0 0; font-size: 14px; color: #0f172a;">${safeMessage}</p>
+          ${safeIdentifier ? `<p style="margin: 6px 0 0; font-size: 13px;"><strong>Identifier:</strong> ${safeIdentifier}</p>` : ''}
         </div>
         <ul style="font-size: 13px; color: #334155; padding-left: 18px; margin-bottom: 18px;">
           ${findingsHtml}
