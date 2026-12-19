@@ -59,3 +59,35 @@ test('RadarService: getRadarSummary supports region filtering', async () => {
   assert.ok(westOnly.cities.length > 0);
   assert.ok(westOnly.cities.every((c) => c.region === 'West'));
 });
+
+test('RadarService: enforces 5-minute anti-spam cooldown and supports admin ping deletion', async () => {
+  const created = await RadarService.recordPing({
+    city: 'Mumbai',
+    fraud_category: 'Job Scam',
+    platform: 'Telegram',
+    lat: 19.1364,
+    lng: 72.8296,
+    locality: 'Andheri West',
+    session_token: 'cooldown-test-session',
+  });
+  assert.equal(created.city, 'Mumbai');
+
+  // Immediate duplicate from same session + city + category should return 429
+  await assert.rejects(
+    () =>
+      RadarService.recordPing({
+        city: 'Mumbai',
+        fraud_category: 'Job Scam',
+        platform: 'Telegram',
+        session_token: 'cooldown-test-session',
+      }),
+    (err) => err.statusCode === 429
+  );
+
+  // Admin can list and delete the ping
+  const adminList = await RadarService.getAdminPings();
+  assert.ok(adminList.some((p) => p.id === created.id));
+
+  const removed = await RadarService.deleteAdminPing(created.id);
+  assert.equal(removed.id, created.id);
+});

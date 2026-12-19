@@ -56,6 +56,10 @@ const SAFETY_TIPS = {
 let localPings = [];
 let lastPingSync = 0;
 
+// Anti-spam cooldown tracker: key -> timestamp (5 minutes per session/IP + city + category)
+const pingCooldowns = new Map();
+const PING_COOLDOWN_MS = 5 * 60 * 1000;
+
 export function haversineKm(lat1, lng1, lat2, lng2) {
   const toRad = (deg) => (deg * Math.PI) / 180;
   const R = 6371;
@@ -405,13 +409,14 @@ export class RadarService {
     };
   }
 
-  static async recordPing({ city, fraud_category, platform, session_token, lat, lng, locality }) {
+  static async recordPing({ city, fraud_category, platform, session_token, ip, lat, lng, locality }) {
     const parsedLat = lat !== undefined && lat !== null && lat !== '' ? Number(lat) : null;
     const parsedLng = lng !== undefined && lng !== null && lng !== '' ? Number(lng) : null;
     const hasCoords = Number.isFinite(parsedLat) && Number.isFinite(parsedLng);
 
+    const trimmedCity = String(city || '').trim();
     let matchedCity = INDIA_CITIES.find(
-      (c) => c.city.toLowerCase() === String(city || '').trim().toLowerCase()
+      (c) => c.city.toLowerCase() === trimmedCity.toLowerCase()
     );
 
     if (!matchedCity && hasCoords) {
@@ -424,17 +429,27 @@ export class RadarService {
       throw err;
     }
 
+    const normCategory = normalizeCategory(fraud_category);
+    const actorKey = String(session_token || ip || 'anon').slice(0, 120);
+    const cooldownKey = `${actorKey}::${matchedCity.city.toLowerCase()}::${normCategory.toLowerCase()}`;
+    const lastTs = pingCooldowns.get(cooldownKey);
+    if (lastTs && Date.now() - lastTs < PING_COOLDOWN_MS) {
+      const waitMins = Math.max(1, Math.ceil((PING_COOLDOWN_MS - (Date.now() - lastTs)) / 60000));
+      const err = new Error(`You already logged this sighting recently. Please wait about ${waitMins} minute${waitMins === 1 ? '' : 's'} before logging another.`);
+      err.statusCode = 429;
+      throw err;
+    }
+
     const jittered = hasCoords
       ? privacyJitter(parsedLat, parsedLng)
       : privacyJitter(matchedCity.lat, matchedCity.lng);
 
-    const normCategory = normalizeCategory(fraud_category);
     const pingRecord = {
       id: crypto.randomUUID(),
       city: matchedCity.city,
       state: matchedCity.state,
       region: matchedCity.region,
-      locality: locality ? String(locality).trim().slice(0, 150) : `${matchedCity.city} area`,
+      locality: locality ? String(locality).trim().slice(0, 150) : (trimmedCity || `${matchedCity.city} area`),
       latitude: jittered.lat,
       longitude: jittered.lng,
       fraud_category: normCategory,
@@ -443,6 +458,7 @@ export class RadarService {
       created_at: new Date().toISOString(),
     };
 
+    pingCooldowns.set(cooldownKey, Date.now());
     localPings.unshift(pingRecord);
 
     if (isLiveSupabase && supabase && process.env.NODE_ENV !== 'test') {
@@ -458,5 +474,28 @@ export class RadarService {
     }
 
     return pingRecord;
+  }
+
+  static async getAdminPings() {
+    await syncPingsFromSupabase();
+    return localPings.slice(0, 100);
+  }
+
+  static async deleteAdminPing(id) {
+    const idx = localPings.findIndex((p) => p.id === id);
+    if (idx === -1) {
+      const err = new Error('Sighting not found.');
+      err.statusCode = 404;
+      throw err;
+    }
+    const [removed] = localPings.splice(idx, 1);
+    if (isLiveSupabase && supabase && process.env.NODE_ENV !== 'test') {
+      try {
+        await supabase.from('city_scam_pings').delete().eq('id', id);
+      } catch {
+        // Ignore DB delete error if table not migrated yet
+      }
+    }
+    return removed;
   }
 }

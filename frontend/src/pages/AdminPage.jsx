@@ -5,7 +5,7 @@ import Button from '../components/common/Button';
 import Icon from '../components/common/Icon';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { incidentApi, videoApi, sensitizationApi } from '../services/api';
+import { incidentApi, videoApi, sensitizationApi, radarApi } from '../services/api';
 
 // ─── Toast helper ────────────────────────────────────────────────
 function useToast() {
@@ -122,7 +122,7 @@ function InspectModal({ item, onClose, onSave, onDelete, onHide }) {
 }
 
 // ─── Main AdminPage ───────────────────────────────────────────────
-const TABS = ['Moderation Queue', 'Surge Alerts', 'Audit Log', 'Trending Videos', 'Cyber Safety Academy'];
+const TABS = ['Moderation Queue', 'Surge Alerts', 'Audit Log', 'Trending Videos', 'Cyber Safety Academy', 'Radar Sightings'];
 const STATUS_OPTS = ['All', 'Pending', 'Review needed', 'Public', 'Hidden', 'Rejected'];
 const CATEGORY_OPTS = ['All categories', 'Investment Scam', 'Online Shopping Fraud', 'Phishing', 'Identity Theft', 'Online Blackmail', 'Job Fraud', 'Loan Scam', 'Romance Scam'];
 const SEVERITY_OPTS = ['high', 'medium', 'low'];
@@ -182,6 +182,9 @@ export default function AdminPage() {
   });
   const [lessonSaving, setLessonSaving] = useState(false);
 
+  // ── Radar Sightings state
+  const [radarPings, setRadarPings] = useState([]);
+
   // ── Toast
   const { toasts, show: showToast } = useToast();
 
@@ -197,7 +200,8 @@ export default function AdminPage() {
       incidentApi.getAlerts(),
       videoApi.getTrending(),
       sensitizationApi.getAdminOverview(),
-    ]).then(([qRes, aRes, alRes, vRes, acRes]) => {
+      radarApi.getAdminPings(),
+    ]).then(([qRes, aRes, alRes, vRes, acRes, rpRes]) => {
       if (qRes.status === 'fulfilled' && qRes.value?.data?.success) {
         setQueue(qRes.value.data.data || []);
       }
@@ -213,6 +217,9 @@ export default function AdminPage() {
       }
       if (acRes.status === 'fulfilled' && acRes.value?.data?.success) {
         setAcademyData(acRes.value.data.data || { analytics: null, lessons: [] });
+      }
+      if (rpRes.status === 'fulfilled' && rpRes.value?.data?.success) {
+        setRadarPings(rpRes.value.data.data || []);
       }
       setPageLoading(false);
     }).catch(() => {
@@ -347,6 +354,16 @@ export default function AdminPage() {
       await videoApi.deleteAdminVideo(id);
       setPinnedVideos((prev) => prev.filter((v) => v.id !== id));
       showToast('Video removed');
+    } catch (err) {
+      showToast(`Failed: ${err.response?.data?.error || err.message}`, 'error');
+    }
+  };
+
+  const handleDeleteRadarPing = async (id) => {
+    try {
+      await radarApi.deleteAdminPing(id);
+      setRadarPings((prev) => prev.filter((p) => p.id !== id));
+      showToast('Radar sighting removed');
     } catch (err) {
       showToast(`Failed: ${err.response?.data?.error || err.message}`, 'error');
     }
@@ -931,6 +948,58 @@ export default function AdminPage() {
               </div>
             ))}
           </div>
+        </section>
+      )}
+
+      {/* TAB 5: RADAR SIGHTINGS MODERATION */}
+      {activeTab === 5 && (
+        <section className="card" style={{ padding: 20 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: 17 }}>Community Scam Radar Sightings</h3>
+              <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--muted)' }}>
+                Review and remove spam or invalid +1 sightings submitted on the India Live Scam Radar.
+              </p>
+            </div>
+            <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--muted)' }}>
+              {radarPings.length} live sighting{radarPings.length === 1 ? '' : 's'}
+            </span>
+          </div>
+
+          {radarPings.length === 0 ? (
+            <p style={{ color: 'var(--muted)', fontSize: 13.5 }}>No community sightings logged yet.</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {radarPings.map((p) => (
+                <div
+                  key={p.id}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 12,
+                    padding: '12px 14px',
+                    borderRadius: 10,
+                    border: '1px solid var(--border)',
+                    background: '#fff',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--ink)' }}>
+                      {p.locality || p.city} — <span style={{ color: '#b45309' }}>{p.fraud_category}</span>
+                    </div>
+                    <small style={{ color: 'var(--muted)', fontSize: 12 }}>
+                      {p.city}, {p.state} · {p.platform || 'WhatsApp'} · {new Date(p.created_at).toLocaleString()}
+                    </small>
+                  </div>
+                  <Button variant="secondary" onClick={() => handleDeleteRadarPing(p.id)}>
+                    Remove
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       )}
 

@@ -182,8 +182,10 @@ export default function ScamRadarPage() {
   // Live GPS & Searched Place state
   const [userLocation, setUserLocation] = useState(null);
   const [searchedPlace, setSearchedPlace] = useState(null);
+  const [searchResults, setSearchResults] = useState([]);
   const [searchingPlace, setSearchingPlace] = useState(false);
   const [searchError, setSearchError] = useState('');
+  const [focusedPin, setFocusedPin] = useState(null);
   const [radiusKm, setRadiusKm] = useState(25);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState('');
@@ -318,9 +320,11 @@ export default function ScamRadarPage() {
       const res = await radarApi.geocodePlace(q);
       const matches = res.data?.data || [];
       if (matches.length === 0) {
+        setSearchResults([]);
         setSearchError(`Could not find "${q}" in India. Try checking the spelling or adding the state name (e.g. "${q}, Maharashtra").`);
         return;
       }
+      setSearchResults(matches.length > 1 ? matches : []);
       const best = matches[0];
       setUserLocation(null);
       setSelectedCityName('');
@@ -331,6 +335,24 @@ export default function ScamRadarPage() {
       setSearchError('Location search failed right now. Please try again in a moment.');
     } finally {
       setSearchingPlace(false);
+    }
+  };
+
+  const handlePickSearchResult = (place) => {
+    setUserLocation(null);
+    setSelectedCityName('');
+    setSearchedPlace(place);
+    setCitySearch(place.name);
+    setPingLocality(place.name);
+    setSearchResults([]);
+    setSearchParams({ city: place.name }, { replace: true });
+  };
+
+  const handleFocusPinCard = (pin) => {
+    setFocusedPin({ id: pin.id, lat: pin.lat, lng: pin.lng, ts: Date.now() });
+    const mapEl = document.getElementById('india-radar-map-anchor');
+    if (mapEl) {
+      mapEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   };
 
@@ -400,8 +422,9 @@ export default function ScamRadarPage() {
       setPingLocality('');
       setDroppedCoords(null);
       await Promise.all([fetchRadar(), fetchNearby()]);
-    } catch {
-      setPingSuccess('Could not record your sighting right now. Please try again.');
+    } catch (err) {
+      const msg = err?.response?.data?.error || 'Could not record your sighting right now. Please try again.';
+      setPingSuccess(msg);
     } finally {
       setPingSubmitting(false);
     }
@@ -683,14 +706,15 @@ export default function ScamRadarPage() {
           ))}
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-          <form onSubmit={handlePlaceSearch} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', position: 'relative' }}>
+          <form onSubmit={handlePlaceSearch} style={{ display: 'flex', gap: 6, alignItems: 'center', position: 'relative' }}>
             <input
               type="text"
               value={citySearch}
               onChange={(e) => {
                 setCitySearch(e.target.value);
                 if (searchError) setSearchError('');
+                if (!e.target.value.trim()) setSearchResults([]);
               }}
               placeholder="Search any city/town (e.g. Jalgaon, Pune)..."
               style={{
@@ -718,6 +742,60 @@ export default function ScamRadarPage() {
             >
               {searchingPlace ? 'Searching...' : 'Search'}
             </button>
+
+            {searchResults.length > 0 && (
+              <div
+                style={{
+                  position: 'absolute',
+                  top: '100%',
+                  left: 0,
+                  marginTop: 6,
+                  width: 340,
+                  maxWidth: '90vw',
+                  background: '#ffffff',
+                  border: '1px solid #cbd5e1',
+                  borderRadius: 10,
+                  boxShadow: '0 12px 28px rgba(15, 23, 42, 0.14)',
+                  zIndex: 50,
+                  overflow: 'hidden',
+                }}
+              >
+                <div style={{ padding: '7px 12px', fontSize: 11, fontWeight: 700, color: '#64748b', background: '#f8fafc', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between' }}>
+                  <span>MATCHING LOCATIONS IN INDIA</span>
+                  <button
+                    type="button"
+                    onClick={() => setSearchResults([])}
+                    style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: 11, fontWeight: 700 }}
+                  >
+                    ✕
+                  </button>
+                </div>
+                {searchResults.map((place, idx) => (
+                  <button
+                    key={`${place.lat}-${place.lng}-${idx}`}
+                    type="button"
+                    onClick={() => handlePickSearchResult(place)}
+                    style={{
+                      display: 'block',
+                      width: '100%',
+                      textAlign: 'left',
+                      padding: '9px 12px',
+                      border: 'none',
+                      borderBottom: idx < searchResults.length - 1 ? '1px solid #f1f5f9' : 'none',
+                      background: '#ffffff',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <div style={{ fontSize: 13, fontWeight: 700, color: '#0f172a' }}>
+                      📍 {place.name}, {place.state}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {place.displayName}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
           </form>
           <select
             value={category}
@@ -859,6 +937,7 @@ export default function ScamRadarPage() {
 
       {/* Interactive Google-Maps-Style Leaflet Map + City Spotlight */}
       <section
+        id="india-radar-map-anchor"
         style={{
           display: 'grid',
           gridTemplateColumns: 'minmax(0, 1.45fr) minmax(320px, 1fr)',
@@ -874,6 +953,7 @@ export default function ScamRadarPage() {
           pins={allPins}
           selectedCity={selectedCity}
           searchedPlace={searchedPlace}
+          focusedPin={focusedPin}
           userLocation={userLocation}
           radiusKm={radiusKm}
           focusTrigger={focusTrigger}
@@ -1225,11 +1305,14 @@ export default function ScamRadarPage() {
             {areaPins.map((pin) => (
               <article
                 key={pin.id}
+                onClick={() => handleFocusPinCard(pin)}
                 style={{
                   padding: 14,
                   borderRadius: 12,
-                  border: '1px solid #e2e8f0',
-                  background: '#ffffff',
+                  border: focusedPin?.id === pin.id ? '2px solid #0284c7' : '1px solid #e2e8f0',
+                  background: focusedPin?.id === pin.id ? '#f0f9ff' : '#ffffff',
+                  cursor: 'pointer',
+                  transition: 'all 0.15s ease',
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 4 }}>
@@ -1270,9 +1353,12 @@ export default function ScamRadarPage() {
                 >
                   {pin.category}
                 </div>
-                <p style={{ margin: 0, fontSize: 12.5, color: '#334155', lineHeight: 1.45 }}>
+                <p style={{ margin: '0 0 8px', fontSize: 12.5, color: '#334155', lineHeight: 1.45 }}>
                   {pin.summary}
                 </p>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#0284c7' }}>
+                  📍 View pin on map →
+                </div>
               </article>
             ))}
           </div>

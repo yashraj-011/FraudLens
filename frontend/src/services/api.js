@@ -95,6 +95,8 @@ export const radarApi = {
   getNearby: (params) => api.get('/radar/nearby', { params }),
   geocodePlace: (q) => api.get('/radar/geocode', { params: { q } }),
   pingCity: (data) => api.post('/radar/ping', data),
+  getAdminPings: () => api.get('/radar/admin/pings'),
+  deleteAdminPing: (id) => api.delete(`/radar/admin/pings/${id}`),
 };
 
 export default api;

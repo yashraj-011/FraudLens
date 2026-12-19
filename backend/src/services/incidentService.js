@@ -124,6 +124,13 @@ export class IncidentService {
       actions_taken: data.actions_taken || '',
       city: data.city ? String(data.city).trim().slice(0, 100) : null,
       state: data.state ? String(data.state).trim().slice(0, 100) : null,
+      locality: data.locality ? String(data.locality).trim().slice(0, 150) : null,
+      latitude: Number.isFinite(Number(data.latitude))
+        ? Number((Number(data.latitude) + (Math.random() - 0.5) * 0.0045).toFixed(5))
+        : null,
+      longitude: Number.isFinite(Number(data.longitude))
+        ? Number((Number(data.longitude) + (Math.random() - 0.5) * 0.0045).toFixed(5))
+        : null,
       source_type: 'user_report',
       verification_status: sensitivity.hasSensitiveData ? 'review_needed' : 'screened',
       publication_status: data.consent_to_share ? 'pending_moderation' : 'private',
@@ -138,8 +145,14 @@ export class IncidentService {
       try {
         const { error } = await supabase.from('incidents').insert([incidentRecord]);
         if (error) {
-          if (error.message && (error.message.includes('city') || error.message.includes('state'))) {
-            const { city, state, ...fallbackRecord } = incidentRecord;
+          if (
+            error.message &&
+            (error.message.includes('city') ||
+              error.message.includes('state') ||
+              error.message.includes('locality') ||
+              error.message.includes('latitude'))
+          ) {
+            const { city, state, locality, latitude, longitude, ...fallbackRecord } = incidentRecord;
             const retry = await supabase.from('incidents').insert([fallbackRecord]);
             if (retry.error) console.error('[Supabase Insert Error]:', retry.error.message);
           } else {

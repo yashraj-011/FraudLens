@@ -106,6 +106,10 @@ export default function ReportPage() {
   const [approxDate, setApproxDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [platform, setPlatform] = useState('WhatsApp');
   const [city, setCity] = useState(() => searchParams.get('city') || '');
+  const [locality, setLocality] = useState('');
+  const [coords, setCoords] = useState(null);
+  const [detectingLoc, setDetectingLoc] = useState(false);
+  const [locHint, setLocHint] = useState('');
   const [lossRange, setLossRange] = useState('');
   const [startDesc, setStartDesc] = useState('');
   const [progDesc, setProgDesc] = useState('');
@@ -152,6 +156,27 @@ export default function ReportPage() {
     setStep(prev => Math.min(4, prev + 1));
   };
 
+  const handleDetectArea = () => {
+    if (!navigator.geolocation) {
+      setLocHint('GPS is not supported by your browser. You can type your town/area manually.');
+      return;
+    }
+    setDetectingLoc(true);
+    setLocHint('');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setDetectingLoc(false);
+        setLocHint('Approximate area captured (automatically privacy-jittered ~250m on the Scam Radar).');
+      },
+      () => {
+        setDetectingLoc(false);
+        setLocHint('Could not access GPS. You can still enter your city or town manually.');
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
   const handleSubmit = async () => {
     setIsSubmitting(true);
     setError('');
@@ -171,6 +196,9 @@ export default function ReportPage() {
       contact_channel: platform,
       city: city || null,
       state: matchedCity?.state || null,
+      locality: locality.trim() || null,
+      latitude: coords?.lat ?? null,
+      longitude: coords?.lng ?? null,
       loss_range: lossRange || 'None',
       description: [startDesc, progDesc, conclDesc].map((s) => s.trim()).filter(Boolean).join(' ') || title || 'No detailed narrative provided.',
       start_description: startDesc,
@@ -456,13 +484,45 @@ export default function ReportPage() {
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                   >
-                    <option value="">Prefer not to say / Other</option>
+                    <option value="">Prefer not to say / Other town</option>
                     {INDIAN_CITIES.map((c) => (
                       <option key={c.city} value={c.city}>
                         {c.city}, {c.state}
                       </option>
                     ))}
                   </select>
+                </Field>
+
+                <Field
+                  label="Town / Neighborhood (optional)"
+                  hint={locHint || 'Enter any Indian town/locality (e.g. Jalgaon, Kothrud) or auto-detect your approximate area'}
+                >
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <input
+                      value={locality}
+                      onChange={(e) => setLocality(e.target.value)}
+                      placeholder="e.g. Jalgaon, Kothrud, Andheri West..."
+                      style={{ flex: '1 1 180px' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={handleDetectArea}
+                      disabled={detectingLoc}
+                      style={{
+                        padding: '8px 12px',
+                        borderRadius: 8,
+                        border: coords ? '1px solid #16a34a' : '1px solid #cbd5e1',
+                        background: coords ? '#f0fdf4' : '#f8fafc',
+                        color: coords ? '#15803d' : '#0f172a',
+                        fontSize: 12.5,
+                        fontWeight: 600,
+                        cursor: detectingLoc ? 'wait' : 'pointer',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {detectingLoc ? 'Detecting...' : coords ? '✓ Area Attached' : '📍 Auto-Detect My Area'}
+                    </button>
+                  </div>
                 </Field>
 
                 <Field

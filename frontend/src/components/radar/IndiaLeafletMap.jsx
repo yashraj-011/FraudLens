@@ -37,6 +37,7 @@ export default function IndiaLeafletMap({
   pins = [],
   selectedCity = null,
   searchedPlace = null,
+  focusedPin = null,
   userLocation = null,
   radiusKm = 25,
   focusTrigger = 0,
@@ -49,6 +50,7 @@ export default function IndiaLeafletMap({
   const cityLayerRef = useRef(null);
   const pinLayerRef = useRef(null);
   const userLayerRef = useRef(null);
+  const pinMarkersRef = useRef(new Map());
 
   const [mapStyle, setMapStyle] = useState('street');
   const [zoomLevel, setZoomLevel] = useState(INDIA_DEFAULT_ZOOM);
@@ -160,6 +162,7 @@ export default function IndiaLeafletMap({
     const layer = pinLayerRef.current;
     if (!layer) return;
     layer.clearLayers();
+    pinMarkersRef.current.clear();
 
     pins.forEach((p) => {
       const color = getPinColor(p.source);
@@ -226,8 +229,26 @@ export default function IndiaLeafletMap({
       `);
 
       marker.addTo(layer);
+      pinMarkersRef.current.set(p.id, marker);
     });
   }, [pins]);
+
+  // Fly to a specific incident pin and open its popup when clicked from the Nearby Alerts list
+  useEffect(() => {
+    if (!focusedPin || !mapRef.current) return;
+    const map = mapRef.current;
+    map.flyTo([focusedPin.lat, focusedPin.lng], 14, { duration: 0.85 });
+    const marker = pinMarkersRef.current.get(focusedPin.id);
+    if (marker) {
+      setTimeout(() => {
+        try {
+          marker.openPopup();
+        } catch {
+          // Ignore if map unmounted
+        }
+      }, 450);
+    }
+  }, [focusedPin]);
 
   // Render User Live GPS Dot or Searched Place Focus Pin + Radius Ring
   useEffect(() => {

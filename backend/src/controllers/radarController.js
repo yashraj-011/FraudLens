@@ -116,16 +116,39 @@ export const createRadarPing = async (req, res, next) => {
   try {
     const { city, fraud_category, platform, lat, lng, locality } = req.body;
     const session_token = req.headers['x-session-token'] || '';
+    const ip = req.ip || req.headers['x-forwarded-for'] || '';
     const ping = await RadarService.recordPing({
       city,
       fraud_category,
       platform,
       session_token,
+      ip,
       lat,
       lng,
       locality,
     });
     res.status(201).json({ success: true, data: ping });
+  } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({ success: false, error: error.message });
+    }
+    next(error);
+  }
+};
+
+export const getAdminRadarPings = async (req, res, next) => {
+  try {
+    const pings = await RadarService.getAdminPings();
+    res.json({ success: true, data: pings });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteAdminRadarPing = async (req, res, next) => {
+  try {
+    const removed = await RadarService.deleteAdminPing(req.params.id);
+    res.json({ success: true, data: removed });
   } catch (error) {
     if (error.statusCode) {
       return res.status(error.statusCode).json({ success: false, error: error.message });
