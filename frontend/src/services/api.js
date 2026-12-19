@@ -115,4 +115,21 @@ export const challengeApi = {
   exportContestCsv: (code) => api.get(`/challenge/admin/contests/${encodeURIComponent(code)}/export`, { responseType: 'blob' }),
 };
 
+export const familyApi = {
+  getCatalogs: () => api.get('/family/catalogs'),
+  getCircles: () => api.get('/family/circles'),
+  createCircle: (data) => api.post('/family/circles', data),
+  joinCircle: (data) => api.post('/family/circles/join', data),
+  getDashboard: (circleId) => api.get(`/family/circles/${circleId}/dashboard`),
+  updateCircle: (circleId, data) => api.patch(`/family/circles/${circleId}`, data),
+  deleteCircle: (circleId) => api.delete(`/family/circles/${circleId}`),
+  addMember: (circleId, data) => api.post(`/family/circles/${circleId}/members`, data),
+  updateMember: (circleId, memberId, data) => api.patch(`/family/circles/${circleId}/members/${memberId}`, data),
+  updateConsent: (circleId, memberId, data) => api.patch(`/family/circles/${circleId}/members/${memberId}/consent`, data),
+  removeMember: (circleId, memberId) => api.delete(`/family/circles/${circleId}/members/${memberId}`),
+  createTriage: (circleId, data) => api.post(`/family/circles/${circleId}/triage`, data),
+  resolveTriage: (circleId, requestId, data) => api.patch(`/family/circles/${circleId}/triage/${requestId}`, data),
+  toggleChecklist: (circleId, data) => api.post(`/family/circles/${circleId}/checklist`, data),
+};
+
 export default api;

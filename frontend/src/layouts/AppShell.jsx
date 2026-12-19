@@ -16,6 +16,7 @@ const navItems = [
   { path: '/trends', label: 'Fraud Trends', key: 'nav.trends', icon: 'chart' },
   { path: '/radar', label: 'India Scam Radar', key: 'nav.radar', icon: 'radar', pillBadge: 'LIVE' },
   { path: '/challenge', label: 'Scam Challenge', key: 'nav.challenge', icon: 'trophy', pillBadge: 'WIN' },
+  { path: '/family', label: 'Family Protection', key: 'nav.family', icon: 'shield' },
   { path: '/safety', label: 'What Should I Do Now?', key: 'nav.safety', icon: 'life' },
   { path: '/sensitization', label: 'Cyber Safety Academy', key: 'nav.sensitization', icon: 'shield' },
   { path: '/reports', label: 'My Reports', key: 'nav.reports', icon: 'file' },
@@ -197,7 +198,7 @@ export default function AppShell() {
 
         <div className="nav-section">
           <span className="nav-label">Workspace</span>
-          {navItems.slice(0, 8).map((item) => (
+          {navItems.slice(0, 9).map((item) => (
             <NavLink
               key={item.path}
               to={item.path}
@@ -225,7 +226,7 @@ export default function AppShell() {
 
         <div className="nav-section nav-bottom">
           <span className="nav-label">Account</span>
-          {navItems.slice(8).map((item) => (
+          {navItems.slice(9).map((item) => (
             <NavLink
               key={item.path}
               to={item.path}

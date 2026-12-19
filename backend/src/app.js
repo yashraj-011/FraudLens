@@ -13,6 +13,7 @@ import sensitizationRoutes from './routes/sensitizationRoutes.js';
 import videoRoutes from './routes/videoRoutes.js';
 import radarRoutes from './routes/radarRoutes.js';
 import challengeRoutes from './routes/challengeRoutes.js';
+import familyRoutes from './routes/familyRoutes.js';
 import { requireAuth, requireAdmin } from './middleware/authMiddleware.js';
 import { EmailService } from './services/emailService.js';
 
@@ -58,6 +59,7 @@ app.use('/api/sensitization', sensitizationRoutes);
 app.use('/api/videos', videoRoutes);
 app.use('/api/radar', radarRoutes);
 app.use('/api/challenge', challengeRoutes);
+app.use('/api/family', familyRoutes);
 
 // First-time login welcome email (sent once per user via Brevo)
 app.post('/api/auth/welcome', requireAuth, async (req, res, next) => {

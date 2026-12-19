@@ -147,4 +147,78 @@ export class EmailService {
 
     return { sent: true };
   }
+
+  static async sendFamilyTriageAlertEmail(recipients = [], circle = {}, triageRequest = {}) {
+    const validRecipients = recipients
+      .filter((r) => r?.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email))
+      .map((r) => ({ email: r.email, name: r.display_name || 'Family Member' }));
+
+    if (validRecipients.length === 0) {
+      return { sent: false, reason: 'no_recipient_emails', count: 0 };
+    }
+    if (!config.brevoApiKey || process.env.NODE_ENV === 'test') {
+      return { sent: false, reason: 'brevo_skipped_or_unconfigured', count: validRecipients.length };
+    }
+
+    const riskColor =
+      triageRequest.auto_risk_level === 'High'
+        ? '#dc2626'
+        : triageRequest.auto_risk_level === 'Medium'
+          ? '#d97706'
+          : '#047857';
+    const findingsHtml = (triageRequest.auto_findings || [])
+      .map((f) => `<li style="margin-bottom:4px;">${f}</li>`)
+      .join('');
+    const familyUrl = `${config.corsOrigin}/family`;
+
+    const htmlContent = `
+      <div style="font-family: Arial, sans-serif; max-width: 580px; margin: 0 auto; padding: 24px; color: #102542;">
+        <div style="padding: 6px 12px; background: #eff6ff; color: #1d4ed8; display: inline-block; border-radius: 999px; font-size: 12px; font-weight: 700;">
+          FRAUDLENS FAMILY SHIELD ALERT · ${circle.name || 'Family Circle'}
+        </div>
+        <h2 style="margin: 14px 0 8px; color: #0f172a;">
+          ${triageRequest.requester_name || 'A family member'} asked you to verify a suspicious message
+        </h2>
+        <p style="margin: 0 0 14px; font-size: 14px; color: #475569;">
+          Channel: <strong>${triageRequest.channel || 'WhatsApp'}</strong>
+          ${triageRequest.amount_requested ? ` · Amount Asked: <strong>${triageRequest.amount_requested}</strong>` : ''}
+        </p>
+        <div style="padding: 12px 14px; border-left: 4px solid ${riskColor}; background: #f8fafc; border-radius: 6px; margin-bottom: 14px;">
+          <strong style="color: ${riskColor};">Auto Risk: ${triageRequest.auto_risk_level} (${triageRequest.auto_category})</strong>
+          <p style="margin: 8px 0 0; font-size: 14px; color: #0f172a;">${triageRequest.message_text}</p>
+          ${triageRequest.identifier ? `<p style="margin: 6px 0 0; font-size: 13px;"><strong>Identifier:</strong> ${triageRequest.identifier}</p>` : ''}
+        </div>
+        <ul style="font-size: 13px; color: #334155; padding-left: 18px; margin-bottom: 18px;">
+          ${findingsHtml}
+        </ul>
+        <p style="margin: 20px 0;">
+          <a href="${familyUrl}" style="display: inline-block; padding: 12px 20px; background: #1668e3; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: 700;">
+            Open Family Shield to Advise (Safe / Scam)
+          </a>
+        </p>
+        <div style="padding: 10px 12px; background: #fef2f2; border-radius: 6px; font-size: 12px; color: #991b1b;">
+          <strong>Safety Reminder:</strong> Tell your family member NOT to pay, scan QR codes, or share OTP/UPI PIN until verified. For active fraud in India, dial <strong>1930</strong> or visit <strong>cybercrime.gov.in</strong>.
+        </div>
+      </div>
+    `;
+
+    try {
+      const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'api-key': config.brevoApiKey,
+        },
+        body: JSON.stringify({
+          sender: { name: 'FraudLens Family Shield', email: config.brevoSenderEmail },
+          to: validRecipients,
+          subject: `[Family Check] ${triageRequest.requester_name} needs help verifying a ${triageRequest.auto_risk_level}-risk message`,
+          htmlContent,
+        }),
+      });
+      return { sent: res.ok, count: res.ok ? validRecipients.length : 0 };
+    } catch {
+      return { sent: false, reason: 'network_error', count: 0 };
+    }
+  }
 }
